@@ -14,7 +14,7 @@ class MainActivity : Activity() {
     private val inventory = sortedMapOf<Int, Int>()
     private var coins = 40
     private var shards = 0
-    private lateinit var scene: SwordScene
+    private lateinit var scene: Sword3DView
     private lateinit var stats: TextView
     private lateinit var inventoryLabel: TextView
     private lateinit var mergeButton: Button
@@ -40,7 +40,7 @@ class MainActivity : Activity() {
             setPadding(0, 3, 0, 8)
         }
         root.addView(stats)
-        scene = SwordScene(this) { highestLevel() }
+        scene = Sword3DView(this) { highestLevel() }
         root.addView(scene, LinearLayout.LayoutParams(-1, 0, 1f))
         inventoryLabel = TextView(this).apply {
             textSize = 13f; setTextColor(Color.rgb(192, 205, 239)); gravity = Gravity.CENTER
@@ -136,100 +136,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onPause() { saveGame(); super.onPause() }
+    override fun onPause() { scene.onPause(); saveGame(); super.onPause() }
+    override fun onResume() { super.onResume(); if (::scene.isInitialized) scene.onResume() }
 
-    inner class SwordScene(context: android.content.Context, private val currentLevel: () -> Int) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val path = Path()
-        private var angle = 0f
-        private var effect = 0f
-        private val stars = List(100) {
-            Triple(Random.nextFloat(), Random.nextFloat(), Random.nextFloat() * 2f + .5f)
-        }
-        private val tick = object : Runnable {
-            override fun run() {
-                angle += .012f
-                if (effect > 0f) effect = max(0f, effect - .035f)
-                invalidate(); postDelayed(this, 32)
-            }
-        }
-        init { setLayerType(View.LAYER_TYPE_SOFTWARE, null); post(tick) }
-        fun playMergeEffect() { effect = 1f; invalidate() }
-        override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val w = width.toFloat(); val h = height.toFloat()
-            val bg = Paint().apply {
-                shader = LinearGradient(0f, 0f, w, h,
-                    intArrayOf(Color.rgb(11, 18, 48), Color.rgb(28, 17, 62), Color.rgb(7, 27, 46)),
-                    null, Shader.TileMode.CLAMP)
-            }
-            canvas.drawRect(0f, 0f, w, h, bg)
-            stars.forEachIndexed { i, star ->
-                paint.color = Color.argb((90 + 145 * abs(sin(angle * 2 + i))).toInt(), 174, 207, 255)
-                canvas.drawCircle(star.first * w, star.second * h, star.third, paint)
-            }
-            val tier = currentLevel()
-            val cx = w / 2f; val cy = h * .49f; val scale = min(w, h) * .00305f
-            val hue = (tier * 31f) % 360f
-            val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.HSVToColor(floatArrayOf(hue, .8f, 1f))
-                alpha = (38 + effect * 115).toInt()
-                maskFilter = BlurMaskFilter(44f + effect * 32f, BlurMaskFilter.Blur.NORMAL)
-            }
-            canvas.drawCircle(cx, cy, (88f + effect * 38f) * scale, glow)
-            canvas.save(); canvas.translate(cx, cy); canvas.rotate(sin(angle) * 4f)
-            canvas.scale(scale, scale); drawSword(canvas, tier); canvas.restore()
-            paint.shader = null; paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.4f
-            paint.color = Color.argb(95, 110, 155, 255)
-            canvas.drawCircle(cx, cy, min(w, h) * (.32f + effect * .025f), paint)
-            canvas.drawCircle(cx, cy, min(w, h) * .38f, paint)
-            paint.style = Paint.Style.FILL; paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.CENTER; paint.textSize = 13f
-            canvas.drawText("ANCIENT FORGE  ·  TIER $tier", cx, h - 20f, paint)
-        }
-
-        private fun drawSword(c: Canvas, tier: Int) {
-            val hue = (tier * 31f) % 360f
-            val blade = Color.HSVToColor(floatArrayOf(hue, .38f, 1f))
-            val dark = Color.HSVToColor(floatArrayOf(hue, .85f, .42f))
-            val metal = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(-22f, -250f, 25f, 30f,
-                    intArrayOf(Color.WHITE, blade, dark), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
-            }
-            path.reset()
-            path.moveTo(0f, -300f); path.lineTo(31f, -235f); path.lineTo(21f, -30f)
-            path.lineTo(0f, 0f); path.lineTo(-21f, -30f); path.lineTo(-31f, -235f); path.close()
-            c.drawPath(path, metal)
-            paint.shader = null; paint.color = Color.argb(190, 255, 255, 255)
-            paint.strokeWidth = 2.5f; c.drawLine(-2f, -275f, -2f, -45f, paint)
-            paint.color = dark
-            path.reset(); path.moveTo(-78f, -24f); path.quadTo(-45f, -8f, -23f, -20f)
-            path.lineTo(0f, -8f); path.lineTo(23f, -20f); path.quadTo(45f, -8f, 78f, -24f)
-            path.lineTo(66f, 5f); path.lineTo(0f, 18f); path.lineTo(-66f, 5f); path.close()
-            c.drawPath(path, paint)
-            paint.color = blade; c.drawCircle(0f, 4f, 12f, paint)
-            paint.color = Color.rgb(67, 39, 38); c.drawRoundRect(-10f, 14f, 10f, 91f, 5f, 5f, paint)
-            paint.color = blade; paint.strokeWidth = 5f
-            for (i in 0..5) c.drawLine(-9f, 22f + i * 11, 9f, 29f + i * 11, paint)
-            paint.color = dark; c.drawCircle(0f, 103f, 17f, paint)
-            paint.color = blade; c.drawCircle(0f, 103f, 8f, paint)
-            val ornaments = min(3 + tier / 2, 22)
-            for (i in 0 until ornaments) {
-                val y = -210f + i * (150f / max(1, ornaments - 1))
-                paint.color = if (i % 2 == 0) blade else Color.WHITE
-                c.drawCircle(if (i % 2 == 0) -25f else 25f, y, 3f + (tier % 7), paint)
-            }
-            if (tier >= 3) {
-                paint.color = blade; paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f + tier % 5
-                c.drawCircle(0f, -135f, 42f + (tier % 6) * 5f, paint); paint.style = Paint.Style.FILL
-            }
-            if (tier >= 10) {
-                paint.color = Color.WHITE
-                c.drawCircle(-42f, -180f, 5f + tier % 4, paint)
-                c.drawCircle(42f, -180f, 5f + tier % 4, paint)
-            }
-        }
-    }
 }
