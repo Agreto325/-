@@ -20,7 +20,7 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
     }
     fun playMergeEffect() { rendererImpl.pulse() }
 
-    private class SwordRenderer(private val tierProvider: () -> Int) : Renderer {
+    private class SwordRenderer(private val tierProvider: () -> Int) : GLSurfaceView.Renderer {
         private var program = 0
         private var positionHandle = 0
         private var colorHandle = 0
