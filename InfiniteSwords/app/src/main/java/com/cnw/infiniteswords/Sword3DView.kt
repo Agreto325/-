@@ -115,7 +115,11 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
 
         fun pulse() { pulse = 1f }
 
-        private fun colorToArray(color: Int): FloatArray = floatArrayOf(\n            Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f\n        )\n\n        private fun buildMesh(tier: Int) {
+        private fun colorToArray(color: Int): FloatArray = floatArrayOf(
+            Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f
+        )
+
+        private fun buildMesh(tier: Int) {
             builtTier = tier
             val b = MeshBuilder()
             val hue = ((tier * 31) % 360).toFloat()
