@@ -1,21 +1,31 @@
 # INFINITE SWORDS 3D
 
-Android sword-merging game prototype.
+A native Android sword-merging game prototype built with Kotlin and OpenGL ES 2.0.
 
-## Build
-Open this folder in Android Studio (JDK 17, Android SDK 35), or run:
-`gradle :app:assembleDebug`
+## Current gameplay
+- Start with two identical Tier 1 swords.
+- Merge consumes two swords of the same tier and creates one sword of the next tier.
+- Summon additional Tier 1 swords with coins; earn coins from the forge.
+- Tier 5, 10, and later milestones award shards.
+- Inventory, coins, and shards persist locally between launches.
 
-GitHub Actions builds a debug APK and publishes it as a workflow artifact.
+## Visuals
+- A rotating, polygonal 3D sword rendered with OpenGL ES.
+- Procedural blade, guard, grip, pommel, gems, and tier ornaments.
+- Sword hue and ornaments evolve with tier; merge triggers a pulse effect.
 
-## Current prototype
-- Merge button advances sword tiers indefinitely.
-- Sword appearance changes with tier and adds visual ornaments.
-- Animated starfield, glow, and forge rings.
-- Coins and shards counters, saved locally.
+## Build an APK
+Requirements: JDK 17, Android SDK Platform 35, Android Build Tools 35.0.0, Gradle 8.9.
 
-## Roadmap
-- Replace procedural sword drawing with true 3D models and real-time 3D rendering.
-- Add an inventory with two-copy merge validation.
-- Add sound, haptics, effects, and progression economy.
-- Add optional server-side AI model generation for new sword designs. No AI API key is embedded in the APK.
+Open this directory in Android Studio or run:
+`gradle --no-daemon :app:assembleDebug`
+
+The GitHub Actions workflow at `.github/workflows/infinite-swords-apk.yml` builds a debug APK and uploads it as an artifact. If a commit made through an integration does not trigger Actions automatically, open the repository's **Actions** tab and run **Build Android APK** manually.
+
+## Planned work
+- Add proper multi-sword inventory selection and a polished merge animation.
+- Expand the sword art into distinct fantasy families, materials, and tier silhouettes.
+- Add sound, haptics, quests, balancing, and offline progression.
+- Optional server-side AI-assisted model generation can be added later. No API key should be embedded in the Android app.
+
+This is an early playable prototype, not a finished release build.
