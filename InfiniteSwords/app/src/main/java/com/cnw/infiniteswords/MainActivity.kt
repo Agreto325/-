@@ -20,6 +20,8 @@ class MainActivity : Activity() {
     private val board = IntArray(49)
     private var coins = 40.0
     private var shards = 0
+    private var reincarnationPoints = 0
+    private var reincarnationMultiplier = 1.0
     private var selected = -1
     private var incomeLevel = 0
     private var damageLevel = 0
@@ -47,7 +49,6 @@ class MainActivity : Activity() {
     private lateinit var heroXpBar: ProgressBar
     private lateinit var heroHpBar: ProgressBar
     private lateinit var shopButton: Button
-    private lateinit var upgradeButton: Button
     private lateinit var forgeScreen: View
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -70,12 +71,16 @@ class MainActivity : Activity() {
     }
 
     private data class Boss(val name: String, val hp: Int, val armor: Int, val reward: Int)
-    private val bosses = listOf(
-        Boss("IRON GOLEM", 120, 3, 100),
-        Boss("ASHEN WYRM", 260, 8, 220),
-        Boss("VOID TITAN", 520, 15, 500),
-        Boss("ETERNAL DRAGON", 1100, 25, 1200)
-    )
+    private val bossNames = listOf("IRON GOLEM", "ASHEN WYRM", "VOID TITAN", "ETERNAL DRAGON", "CELESTIAL DEVOURER")
+
+    // Generate stats from the absolute encounter number: scaling never stops after a fixed boss list.
+    private fun bossFor(index: Int): Boss {
+        val stage = index.coerceAtLeast(0)
+        val hp = (120.0 * 2.0.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
+        val armor = (3.0 + stage * 5.0 + stage * stage * 0.5).coerceAtMost(1_000_000.0).roundToInt()
+        val reward = (100.0 * 1.9.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
+        return Boss(bossNames[stage % bossNames.size], hp, armor, reward)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,9 +160,6 @@ class MainActivity : Activity() {
             }
         }
         root.addView(boardGrid, LinearLayout.LayoutParams(-1, -2))
-        upgradeButton = makeButton("FORGE UPGRADES  ·  IMPROVE YOUR KINGDOM", false)
-        upgradeButton.setOnClickListener { showUpgrades() }
-        root.addView(upgradeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
         val forgeScroll = ScrollView(this).apply {
             isFillViewport = true
             addView(root)
@@ -203,18 +205,21 @@ class MainActivity : Activity() {
     }
     private fun swordCount(): Int = board.count { it > 0 }
     private fun passiveIncome(): Double {
+        // A merged sword must beat the combined income of its two parents.
         val base = board.filter { it > 0 }.sumOf { tier ->
-            .2 * 1.65.pow((tier - 1).coerceAtMost(18).toDouble()) * (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .08)
+            .2 * 2.25.pow((tier - 1).coerceAtMost(18).toDouble()) *
+                (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .06)
         }
-        return base * (1.0 + incomeLevel * .25)
+        return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { tier ->
-            tier.toDouble().pow(1.45) * (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .12)
+            tier.toDouble().pow(1.45) * (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .09)
         }
-        return (base * (1.0 + damageLevel * .3)).roundToInt().coerceAtLeast(1) + heroPowerLevel * 4 + (heroLevel - 1) * 2
+        val runDamage = base * (1.0 + damageLevel * .18) * reincarnationMultiplier
+        return runDamage.roundToInt().coerceAtLeast(1) + heroPowerLevel * 3 + (heroLevel - 1) * 2
     }
-    private fun spawnIntervalMs(): Long = (30000L * .82.pow(speedLevel)).toLong().coerceAtLeast(6000L)
+    private fun spawnIntervalMs(): Long = (30000L * .88.pow(speedLevel)).toLong().coerceAtLeast(9000L)
     private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceAtLeast(0)
     private fun swordCost(level: Int): Int = (20.0 * 1.9.pow(level - 1)).roundToInt()
 
@@ -289,7 +294,7 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::stats.isInitialized) return
-        stats.text = "◆ ${coins.toLong()}  ·  +${"%.1f".format(passiveIncome())}/s     ✧ $shards     ⚔ ${swordCount()}/49"
+        stats.text = "◆ ${coins.toLong()}  ·  +${"%.1f".format(passiveIncome())}/s   ✧ $shards   ⚔ ${swordCount()}/49   ×${"%.2f".format(reincarnationMultiplier)}   RP $reincarnationPoints"
         heroStats.text = "THE FORGEBORN · LEVEL $heroLevel · ${heroHp}/${heroMaxHp()} HP"
         heroXpText.text = "HERO XP  $heroXp / ${xpForNextLevel()}  ·  NEXT LEVEL +10 HP / +2 DAMAGE"
         heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
@@ -301,7 +306,6 @@ class MainActivity : Activity() {
             val cell = boardCells[i]
             cell.setSword(tier, i == selected)
         }
-        upgradeButton.isEnabled = true
         scene.invalidate()
     }
 
@@ -427,21 +431,26 @@ class MainActivity : Activity() {
 
 
     private fun showArsenal() {
-        val body = page("SWORD ARSENAL", "Select an unlocked sword rank and permanently improve its blade mastery.")
+        val body = page("REINCARNATION FORGE", "Spend permanent reincarnation points to evolve each sword tier.")
+        body.addView(TextView(this).apply {
+            text = "AVAILABLE RP  $reincarnationPoints     ·     GLOBAL MULTIPLIER ×${"%.2f".format(reincarnationMultiplier)}"
+            textSize = 13f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, dp(10))
+        })
         val preview = Sword3DView(this) { selectedSwordTier }
         body.addView(preview, LinearLayout.LayoutParams(-1, dp(220)))
         for (tier in 1..highestLevel().coerceAtMost(30)) {
             val rank = swordEnhancements[tier]
-            val cost = 100 * (rank + 1) * (rank + 1)
-            val button = makeButton("TIER " + tier + "  ·  FORGE LV " + rank + "  ·  " + cost + " COINS", tier == selectedSwordTier)
+            val cost = rank + 1
+            val button = makeButton("TIER " + tier + "  ·  FORGE LV " + rank + "  ·  " + cost + " RP", tier == selectedSwordTier)
             button.setOnClickListener {
                 selectedSwordTier = tier
-                if (coins >= cost) {
-                    coins -= cost
+                if (reincarnationPoints >= cost) {
+                    reincarnationPoints -= cost
                     swordEnhancements[tier]++
                     saveGame()
-                    Toast.makeText(this, "TIER " + tier + " REFORGED", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, "NOT ENOUGH COINS", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "TIER " + tier + " PERMANENTLY REFORGED", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, "NOT ENOUGH REINCARNATION POINTS", Toast.LENGTH_SHORT).show()
                 showArsenal()
             }
             body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(7) })
@@ -449,8 +458,11 @@ class MainActivity : Activity() {
         showPage(body, 2)
     }
 
-    private fun upgradeCost(level: Int, kind: Int): Int =
-        (when (kind) { 1 -> 100; 2 -> 120; 3 -> 90; 4 -> 110; else -> 130 }) * (level + 1) * (level + 1)
+    private fun upgradeCost(level: Int, kind: Int): Int {
+        val base = when (kind) { 1 -> 150; 2 -> 180; 3 -> 140; 4 -> 165; else -> 195 }
+        return (base * (level + 1.0).pow(2.0) * 1.12.pow(level.toDouble()))
+            .coerceAtMost(1_000_000_000.0).roundToInt()
+    }
 
     private fun buyUpgrade(kind: Int) {
         val level = when (kind) { 0 -> speedLevel; 1 -> damageLevel; 2 -> incomeLevel; 3 -> heroVitalityLevel; else -> heroPowerLevel }
@@ -465,6 +477,61 @@ class MainActivity : Activity() {
         Toast.makeText(this, "UPGRADE PURCHASED", Toast.LENGTH_SHORT).show()
     }
 
+
+    private fun reincarnationReward(): Int =
+        (bossWins * 2 + (highestLevel() - 5).coerceAtLeast(0)).coerceAtLeast(0)
+
+    private fun performReincarnation() {
+        val earned = reincarnationReward()
+        if (earned <= 0) {
+            Toast.makeText(this, "DEFEAT A BOSS OR REACH SWORD TIER 6 FIRST", Toast.LENGTH_LONG).show()
+            return
+        }
+        reincarnationPoints += earned
+        reincarnationMultiplier += earned * 0.05
+        board.fill(0)
+        board[23] = 1
+        board[24] = 1
+        coins = 40.0
+        shards = 0
+        incomeLevel = 0
+        damageLevel = 0
+        speedLevel = 0
+        bossWins = 0
+        bossHpLeft = -1
+        heroHp = 100
+        heroLevel = 1
+        heroXp = 0
+        heroVitalityLevel = 0
+        heroPowerLevel = 0
+        spawnElapsed = 0L
+        selected = -1
+        selectedSwordTier = 1
+        saveGame()
+        refreshUi()
+        Toast.makeText(this, "REBIRTH COMPLETE · +$earned RP · ×${"%.2f".format(reincarnationMultiplier)}", Toast.LENGTH_LONG).show()
+        showForgeScreen()
+    }
+
+    private fun showReincarnationConfirm() {
+        val earned = reincarnationReward()
+        val body = page("REINCARNATION", "Reset this run to gain permanent power.")
+        body.addView(TextView(this).apply {
+            text = "YOU WILL GAIN  +$earned RP\nGLOBAL BONUS  ×${"%.2f".format(reincarnationMultiplier)} → ×${"%.2f".format(reincarnationMultiplier + earned * 0.05)}\n\nTHE BOARD, COINS, BOSSES, HERO LEVEL AND NORMAL UPGRADES WILL RESET.\n\nREINCARNATION POINTS, GLOBAL MULTIPLIER AND SWORD MASTERY WILL REMAIN."
+            textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setPadding(dp(8), dp(18), dp(8), dp(22))
+        })
+        body.addView(makeButton("CONFIRM REINCARNATION", true).apply {
+            isEnabled = earned > 0
+            alpha = if (earned > 0) 1f else .45f
+            setOnClickListener { performReincarnation() }
+        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
+        body.addView(makeButton("CANCEL · KEEP PLAYING", false).apply {
+            setOnClickListener { showHero() }
+        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
+        showPage(body, 3)
+    }
 
     private fun showHero() {
         val body = page("THE FORGEBORN", "Your champion grows stronger after every god defeated.")
@@ -490,6 +557,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         })
         body.addView(xp, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(6) })
+        body.addView(TextView(this).apply {
+            text = "REINCARNATION  ·  ×${"%.2f".format(reincarnationMultiplier)} GLOBAL BONUS\nBANKED POINTS  $reincarnationPoints  ·  NEXT RESET  +${reincarnationReward()} RP"
+            textSize = 13f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(8))
+        })
+        body.addView(makeButton("REINCARNATE · RESET RUN", true).apply {
+            setOnClickListener { showReincarnationConfirm() }
+        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(6) })
         body.addView(makeButton("VITALITY · LV " + heroVitalityLevel + " · " + upgradeCost(heroVitalityLevel,4) + " COINS", false).apply {
             setOnClickListener { buyUpgrade(3); showHero() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(16) })
@@ -500,7 +575,7 @@ class MainActivity : Activity() {
     }
 
     private fun showBoss() {
-        val boss = bosses[min(bossWins, bosses.lastIndex)]
+        val boss = bossFor(bossWins)
         if (bossHpLeft < 0 || bossHpLeft > boss.hp) bossHpLeft = boss.hp
         val body = page("GODFALL ARENA", "A dedicated boss encounter. Strike, survive and claim rewards.")
         body.addView(BossView(this), LinearLayout.LayoutParams(-1, dp(250)))
@@ -584,6 +659,8 @@ class MainActivity : Activity() {
             .putString("board", board.indices.filter { board[it] > 0 }.joinToString(",") { i -> "$i:${board[i]}" })
             .putLong("coinsMilli", (coins * 1000).toLong())
             .putInt("shards", shards)
+            .putInt("reincarnationPoints", reincarnationPoints)
+            .putLong("reincarnationMultiplierMilli", (reincarnationMultiplier * 1000.0).toLong())
             .putInt("incomeLevel", incomeLevel)
             .putInt("damageLevel", damageLevel)
             .putInt("speedLevel", speedLevel)
@@ -600,6 +677,8 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
         coins = prefs.getLong("coinsMilli", 40000L) / 1000.0
         shards = prefs.getInt("shards", 0)
+        reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceAtLeast(0)
+        reincarnationMultiplier = (prefs.getLong("reincarnationMultiplierMilli", 1000L) / 1000.0).coerceAtLeast(1.0)
         incomeLevel = prefs.getInt("incomeLevel", 0)
         damageLevel = prefs.getInt("damageLevel", 0)
         speedLevel = prefs.getInt("speedLevel", 0)
