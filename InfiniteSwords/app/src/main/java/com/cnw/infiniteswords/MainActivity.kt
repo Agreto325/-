@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private var bossWins = 0
     private var bossHpLeft = -1
     private var heroHp = 100
+    private var heroLevel = 1
+    private var heroXp = 0
     private var heroVitalityLevel = 0
     private var heroPowerLevel = 0
     private var lastTick = System.currentTimeMillis()
@@ -40,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var aiStatus: TextView
     private lateinit var heroView: HeroView
     private lateinit var heroStats: TextView
+    private lateinit var heroXpText: TextView
+    private lateinit var heroXpBar: ProgressBar
     private lateinit var heroHpBar: ProgressBar
     private lateinit var shopButton: Button
     private lateinit var upgradeButton: Button
@@ -111,7 +115,14 @@ class MainActivity : Activity() {
         heroPanel.addView(heroView, LinearLayout.LayoutParams(dp(76), dp(86)))
         val heroInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10),0,0,0) }
         heroInfo.addView(heroStats)
-        heroInfo.addView(heroHpBar, LinearLayout.LayoutParams(-1, dp(12)).apply { topMargin = dp(7) })
+        heroXpText = TextView(this).apply { textSize = 10f; setTextColor(Color.rgb(151, 174, 220)) }
+        heroInfo.addView(heroXpText)
+        heroXpBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = xpForNextLevel(); progress = heroXp
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91, 174, 255))
+        }
+        heroInfo.addView(heroXpBar, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(3) })
+        heroInfo.addView(heroHpBar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(5) })
         heroPanel.addView(heroInfo, LinearLayout.LayoutParams(0,-2,1f))
         root.addView(heroPanel, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(5); bottomMargin = dp(5) })
         scene = Sword3DView(this) { highestLevel() }
@@ -175,7 +186,25 @@ class MainActivity : Activity() {
     }
 
     private fun highestLevel(): Int = board.maxOrNull()?.coerceAtLeast(1) ?: 1
-    private fun heroMaxHp(): Int = 100 + heroVitalityLevel * 25
+    private fun xpForNextLevel(): Int = 100 + (heroLevel - 1) * 50
+    private fun heroMaxHp(): Int = 100 + heroVitalityLevel * 25 + (heroLevel - 1) * 10
+
+    private fun awardBossExperience(bossIndex: Int) {
+        val earned = 50 + bossIndex * 45 + (bossWins.coerceAtLeast(0) * 15)
+        heroXp += earned
+        var levelsGained = 0
+        while (heroXp >= xpForNextLevel()) {
+            heroXp -= xpForNextLevel()
+            heroLevel++
+            levelsGained++
+        }
+        if (levelsGained > 0) {
+            heroHp = heroMaxHp()
+            Toast.makeText(this, "HERO LEVEL UP! LV $heroLevel · +${levelsGained * 10} MAX HP · +${levelsGained * 2} DAMAGE", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, "BOSS DEFEATED · +$earned HERO XP", Toast.LENGTH_LONG).show()
+        }
+    }
     private fun swordCount(): Int = board.count { it > 0 }
     private fun passiveIncome(): Double {
         val base = board.filter { it > 0 }.sumOf { .2 * 1.65.pow((it - 1).coerceAtMost(18).toDouble()) }
@@ -183,7 +212,7 @@ class MainActivity : Activity() {
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { it.toDouble().pow(1.45) }
-        return (base * (1.0 + damageLevel * .3)).roundToInt().coerceAtLeast(1) + heroPowerLevel * 4
+        return (base * (1.0 + damageLevel * .3)).roundToInt().coerceAtLeast(1) + heroPowerLevel * 4 + (heroLevel - 1) * 2
     }
     private fun spawnIntervalMs(): Long = (30000L * .82.pow(speedLevel)).toLong().coerceAtLeast(6000L)
     private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceAtLeast(0)
@@ -236,7 +265,9 @@ class MainActivity : Activity() {
     private fun refreshUi() {
         if (!::stats.isInitialized) return
         stats.text = "◆ ${coins.toLong()}  ·  +${"%.1f".format(passiveIncome())}/s     ✧ $shards     ⚔ ${swordCount()}/49"
-        heroStats.text = "THE FORGEBORN · LV ${1 + heroPowerLevel + heroVitalityLevel} · ${heroHp}/${heroMaxHp()} HP"
+        heroStats.text = "THE FORGEBORN · LEVEL $heroLevel · ${heroHp}/${heroMaxHp()} HP"
+        heroXpText.text = "HERO XP  $heroXp / ${xpForNextLevel()}  ·  NEXT LEVEL +10 HP / +2 DAMAGE"
+        heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
         heroHpBar.max = heroMaxHp(); heroHpBar.progress = heroHp
         heroView.setHealth(heroHp.toFloat() / heroMaxHp())
         info.text = "MAX TIER ${highestLevel()}  ·  SPAWN MIN ${highestLevel()}  ·  SHOP MAX ${shopMaxLevel()}  ·  NEXT SPAWN ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
@@ -333,9 +364,10 @@ class MainActivity : Activity() {
                 }
                 if (bossHpLeft == 0) {
                     coins += boss.reward
+                    awardBossExperience(bossWins)
                     bossWins++
                     bossHpLeft = -1
-                    Toast.makeText(this, "BOSS DEFEATED · +${boss.reward} COINS", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "BOSS REWARD · +${boss.reward} COINS", Toast.LENGTH_LONG).show()
                 }
                 refreshUi(); saveGame(); showBoss()
             }
@@ -382,7 +414,8 @@ class MainActivity : Activity() {
             .putInt("speedLevel", speedLevel)
             .putInt("bossWins", bossWins)
             .putInt("bossHpLeft", bossHpLeft)
-            .putInt("heroHp", heroHp).putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
+            .putInt("heroHp", heroHp).putInt("heroLevel", heroLevel).putInt("heroXp", heroXp)
+            .putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
             .putLong("spawnElapsed", spawnElapsed)
             .apply()
     }
@@ -398,7 +431,9 @@ class MainActivity : Activity() {
         bossHpLeft = prefs.getInt("bossHpLeft", -1)
         heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0)
         heroPowerLevel = prefs.getInt("heroPowerLevel", 0)
-        heroHp = prefs.getInt("heroHp", 100).coerceIn(0, 100 + heroVitalityLevel * 25)
+        heroLevel = prefs.getInt("heroLevel", 1).coerceAtLeast(1)
+        heroXp = prefs.getInt("heroXp", 0).coerceAtLeast(0)
+        heroHp = prefs.getInt("heroHp", 100).coerceIn(0, heroMaxHp())
         spawnElapsed = prefs.getLong("spawnElapsed", 0L)
         val saved = prefs.getString("board", null)
         if (saved == null) {
