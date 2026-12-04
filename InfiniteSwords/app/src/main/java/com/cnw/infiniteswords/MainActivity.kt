@@ -204,17 +204,20 @@ class MainActivity : Activity() {
         }
     }
     private fun swordCount(): Int = board.count { it > 0 }
+    private fun masteryRanks(tier: Int): Int =
+        (1..tier.coerceIn(1, 30)).sumOf { swordEnhancements[it] }
+
     private fun passiveIncome(): Double {
-        // A merged sword must beat the combined income of its two parents.
+        // 2.25x tier growth guarantees a merge beats two parent swords; mastery carries forward.
         val base = board.filter { it > 0 }.sumOf { tier ->
             .2 * 2.25.pow((tier - 1).coerceAtMost(18).toDouble()) *
-                (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .06)
+                (1.0 + masteryRanks(tier) * .06)
         }
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { tier ->
-            tier.toDouble().pow(1.45) * (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .09)
+            tier.toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .09)
         }
         val runDamage = base * (1.0 + damageLevel * .18) * reincarnationMultiplier
         return runDamage.roundToInt().coerceAtLeast(1) + heroPowerLevel * 3 + (heroLevel - 1) * 2
