@@ -1,7 +1,6 @@
 package com.cnw.infiniteswords
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -279,16 +278,56 @@ class MainActivity : Activity() {
         scene.invalidate()
     }
 
+
+    private fun page(title: String, subtitle: String): LinearLayout {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setBackgroundColor(Color.rgb(9, 12, 29))
+        }
+        body.addView(TextView(this).apply {
+            text = title
+            textSize = 23f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        body.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 12f
+            setTextColor(Color.rgb(165, 184, 224))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(14))
+        })
+        return body
+    }
+
+    private fun showPage(body: LinearLayout) {
+        body.addView(makeButton("BACK TO FORGE", false).apply {
+            setOnClickListener {
+                handler.removeCallbacks(tick)
+                if (::scene.isInitialized) scene.onPause()
+                onCreate(null)
+            }
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(16) })
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(body) })
+    }
+
     private fun showShop() {
         val cap = shopMaxLevel()
-        if (cap < 1) {
-            Toast.makeText(this, "Reach tier 3 to unlock the sword shop.", Toast.LENGTH_SHORT).show()
-            return
+        val body = page("SWORD SUMMONING", "Choose a sword rank to summon onto an empty board cell.")
+        if (cap < 1) body.addView(TextView(this).apply {
+            text = "Reach tier 3 to unlock the shop."
+            textSize = 15f
+            setTextColor(Color.WHITE)
+        })
+        for (level in 1..cap) {
+            val button = makeButton("SUMMON TIER " + level + "  -  " + swordCost(level) + " COINS", true)
+            button.setOnClickListener { buySword(level); showShop() }
+            body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
         }
-        val choices = (1..cap).map { "Tier $it  ·  ${swordCost(it)} coins" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("SWORD SHOP · MAX TIER $cap")
-            .setItems(choices) { _, which -> buySword(which + 1) }
-            .setNegativeButton("CLOSE", null).show()
+        showPage(body)
     }
 
     private fun buySword(level: Int) {
@@ -307,17 +346,18 @@ class MainActivity : Activity() {
         refreshUi(); saveGame()
     }
 
+
     private fun showUpgrades() {
-        val options = arrayOf(
-            "Spawn speed · Lv.$speedLevel · ${upgradeCost(speedLevel, 1)} coins",
-            "Sword damage · Lv.$damageLevel · ${upgradeCost(damageLevel, 2)} coins",
-            "Passive income · Lv.$incomeLevel · ${upgradeCost(incomeLevel, 3)} coins",
-            "Hero vitality · Lv.$heroVitalityLevel · ${upgradeCost(heroVitalityLevel, 4)} coins",
-            "Hero power · Lv.$heroPowerLevel · ${upgradeCost(heroPowerLevel, 5)} coins"
-        )
-        AlertDialog.Builder(this).setTitle("FORGE UPGRADES")
-            .setItems(options) { _, which -> buyUpgrade(which) }
-            .setNegativeButton("CLOSE", null).show()
+        val body = page("FORGE UPGRADES", "Permanent systems that strengthen your kingdom.")
+        val levels = intArrayOf(speedLevel, damageLevel, incomeLevel, heroVitalityLevel, heroPowerLevel)
+        val names = arrayOf("SPAWN SPEED", "SWORD DAMAGE", "PASSIVE INCOME", "HERO VITALITY", "HERO POWER")
+        for (index in names.indices) {
+            val cost = upgradeCost(levels[index], index + 1)
+            val button = makeButton(names[index] + "  -  LV " + levels[index] + "  -  " + cost + " COINS", false)
+            button.setOnClickListener { buyUpgrade(index); showUpgrades() }
+            body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
+        }
+        showPage(body)
     }
 
     private fun upgradeCost(level: Int, kind: Int): Int =
@@ -336,17 +376,37 @@ class MainActivity : Activity() {
         Toast.makeText(this, "UPGRADE PURCHASED", Toast.LENGTH_SHORT).show()
     }
 
+
     private fun showBoss() {
         val boss = bosses[min(bossWins, bosses.lastIndex)]
-        val hpMax = boss.hp
-        if (bossHpLeft < 0 || bossHpLeft > hpMax) bossHpLeft = hpMax
-        val damage = (totalDamage() - boss.armor).coerceAtLeast(1)
-        AlertDialog.Builder(this)
-            .setTitle("BOSS · ${boss.name}")
-            .setMessage("HP: $bossHpLeft / $hpMax\nARMOR: ${boss.armor}\nYOUR DAMAGE PER STRIKE: $damage\n\nBoss stats are fixed. Its visual design can be varied by the local design generator.")
-            .setPositiveButton("ARCANE STRIKE") { _, _ ->
+        if (bossHpLeft < 0 || bossHpLeft > boss.hp) bossHpLeft = boss.hp
+        val body = page("GODFALL ARENA", "A dedicated boss encounter. Strike, survive and claim rewards.")
+        body.addView(BossView(this), LinearLayout.LayoutParams(-1, dp(250)))
+        val hp = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = boss.hp
+            progress = bossHpLeft
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 91, 112))
+        }
+        body.addView(TextView(this).apply {
+            text = boss.name + "  -  " + bossHpLeft + " / " + boss.hp + " HP\nARMOR " + boss.armor + "  -  REWARD " + boss.reward + " COINS"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(8))
+        })
+        body.addView(hp, LinearLayout.LayoutParams(-1, dp(12)))
+        body.addView(TextView(this).apply {
+            text = "HERO LEVEL " + heroLevel + "  -  HP " + heroHp + "/" + heroMaxHp() +
+                "\nDAMAGE PER STRIKE " + (totalDamage() - boss.armor).coerceAtLeast(1)
+            textSize = 13f
+            setTextColor(Color.rgb(173, 194, 232))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(12))
+        })
+        body.addView(makeButton("ARCANE STRIKE", true).apply {
+            setOnClickListener {
                 heroView.playAttack()
-                bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
+                bossHpLeft = (bossHpLeft - (totalDamage() - boss.armor).coerceAtLeast(1)).coerceAtLeast(0)
                 if (bossHpLeft > 0) {
                     val incoming = (boss.hp / 18 - heroPowerLevel * 2).coerceAtLeast(3)
                     heroHp = (heroHp - incoming).coerceAtLeast(0)
@@ -357,11 +417,14 @@ class MainActivity : Activity() {
                     awardBossExperience(bossWins)
                     bossWins++
                     bossHpLeft = -1
-                    Toast.makeText(this, "BOSS REWARD · +${boss.reward} COINS", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "BOSS REWARD - " + boss.reward + " COINS", Toast.LENGTH_LONG).show()
                 }
-                refreshUi(); saveGame(); showBoss()
+                refreshUi()
+                saveGame()
+                showBoss()
             }
-            .setNegativeButton("RETREAT", null).show()
+        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(12) })
+        showPage(body)
     }
 
     private fun loadLocalAiModel() {
