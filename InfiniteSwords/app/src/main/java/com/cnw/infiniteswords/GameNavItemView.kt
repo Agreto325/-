@@ -28,7 +28,7 @@ class GameNavItemView(
         contentDescription = caption
     }
 
-    fun setSelected(value: Boolean) {
+    fun setActive(value: Boolean) {
         if (selected != value) {
             selected = value
             invalidate()
@@ -203,5 +203,6 @@ class GameNavItemView(
         c.drawRoundRect(RectF(7f,17f,12f,24f),1f,1f,p)
     }
 
+    private fun dp(value: Int): Float = value * resources.displayMetrics.density
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
 }
