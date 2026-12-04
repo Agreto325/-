@@ -145,6 +145,7 @@ class MainActivity : Activity() {
         }
         boardCells = Array(49) { index ->
             SwordCellView(this, { onCellTap(index) }, { source -> onCellDrop(source, index) }).also { cell ->
+                cell.id = index
                 boardGrid.addView(cell, GridLayout.LayoutParams().apply {
                     width = 0; height = dp(((resources.configuration.screenWidthDp - 52) / 7).coerceIn(30, 58))
                     columnSpec = GridLayout.spec(index % 7, 1f)
@@ -161,7 +162,7 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(root)
         }
-        forgeScreen = screenWithDock(forgeScroll)
+        forgeScreen = screenWithDock(forgeScroll, 0)
         setContentView(forgeScreen)
         refreshUi()
         loadLocalAiModel()
@@ -328,7 +329,7 @@ class MainActivity : Activity() {
         return body
     }
 
-    private fun screenWithDock(content: View): LinearLayout {
+    private fun screenWithDock(content: View, selectedTab: Int): LinearLayout {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 11, 25))
@@ -342,7 +343,7 @@ class MainActivity : Activity() {
         }
         val labels = arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSS")
         for (index in labels.indices) {
-            dock.addView(GameNavItemView(this, index, labels[index], index == 0) {
+            dock.addView(GameNavItemView(this, index, labels[index], index == selectedTab) {
                 when (index) {
                     0 -> showForgeScreen()
                     1 -> showShop()
@@ -365,13 +366,13 @@ class MainActivity : Activity() {
         refreshUi()
     }
 
-    private fun showPage(body: LinearLayout) {
+    private fun showPage(body: LinearLayout, selectedTab: Int = 0) {
         if (::scene.isInitialized) scene.onPause()
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             addView(body)
         }
-        setContentView(screenWithDock(scroll))
+        setContentView(screenWithDock(scroll, selectedTab))
     }
 
     private fun showShop() {
@@ -390,7 +391,7 @@ class MainActivity : Activity() {
         body.addView(makeButton("FORGE SYSTEM UPGRADES", false).apply {
             setOnClickListener { showUpgrades() }
         }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(18) })
-        showPage(body)
+        showPage(body, 1)
     }
 
     private fun buySword(level: Int) {
@@ -420,7 +421,7 @@ class MainActivity : Activity() {
             button.setOnClickListener { buyUpgrade(index); showUpgrades() }
             body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
         }
-        showPage(body)
+        showPage(body, 1)
     }
 
 
@@ -444,7 +445,7 @@ class MainActivity : Activity() {
             }
             body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(7) })
         }
-        showPage(body)
+        showPage(body, 2)
     }
 
     private fun upgradeCost(level: Int, kind: Int): Int =
@@ -494,7 +495,7 @@ class MainActivity : Activity() {
         body.addView(makeButton("POWER · LV " + heroPowerLevel + " · " + upgradeCost(heroPowerLevel,5) + " COINS", true).apply {
             setOnClickListener { buyUpgrade(4); showHero() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
-        showPage(body)
+        showPage(body, 3)
     }
 
     private fun showBoss() {
@@ -544,7 +545,7 @@ class MainActivity : Activity() {
                 showBoss()
             }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(12) })
-        showPage(body)
+        showPage(body, 4)
     }
 
     private fun loadLocalAiModel() {
