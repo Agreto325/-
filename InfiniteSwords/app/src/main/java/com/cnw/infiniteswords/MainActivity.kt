@@ -282,8 +282,9 @@ class MainActivity : Activity() {
     private fun spawnSword() {
         val empty = board.indices.filter { board[it] == 0 }
         if (empty.isEmpty()) return
-        val floor = highestLevel()
-        board[empty.random()] = floor
+        // New swords spawn five tiers below the current maximum, never below tier 1.
+        val spawnTier = (highestLevel() - 5).coerceAtLeast(1)
+        board[empty.random()] = spawnTier
     }
 
     private fun refreshUi() {
@@ -294,7 +295,7 @@ class MainActivity : Activity() {
         heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
         heroHpBar.max = heroMaxHp(); heroHpBar.progress = heroHp
         heroView.setHealth(heroHp.toFloat() / heroMaxHp())
-        info.text = "MAX TIER ${highestLevel()}  ·  SPAWN MIN ${highestLevel()}  ·  SHOP MAX ${shopMaxLevel()}  ·  NEXT SPAWN ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
+        info.text = "MAX TIER ${highestLevel()}  ·  SPAWN TIER ${(highestLevel() - 5).coerceAtLeast(1)}  ·  SHOP MAX ${shopMaxLevel()}  ·  NEXT SPAWN ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
         for (i in 0 until 49) {
             val tier = board[i]
             val cell = boardCells[i]
