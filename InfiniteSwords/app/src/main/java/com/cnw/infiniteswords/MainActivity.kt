@@ -179,7 +179,7 @@ class MainActivity : Activity() {
             coins += 3.0 * (tier + 1)
             if ((tier + 1) % 5 == 0) shards++
             scene.playMergeEffect()
-            Toast.makeText(this, "SWORD EVOLVED · TIER \${tier + 1}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "SWORD EVOLVED · TIER ${tier + 1}", Toast.LENGTH_SHORT).show()
             saveGame()
         } else {
             selected = index
@@ -201,8 +201,8 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::stats.isInitialized) return
-        stats.text = "◆ \${coins.toLong()}  ·  +\${"%.1f".format(passiveIncome())}/s     ✧ $shards     ⚔ \${swordCount()}/49"
-        info.text = "MAX TIER \${highestLevel()}  ·  SPAWN MIN \${highestLevel()}  ·  SHOP MAX \${shopMaxLevel()}  ·  NEXT SPAWN \${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
+        stats.text = "◆ ${coins.toLong()}  ·  +${"%.1f".format(passiveIncome())}/s     ✧ $shards     ⚔ ${swordCount()}/49"
+        info.text = "MAX TIER ${highestLevel()}  ·  SPAWN MIN ${highestLevel()}  ·  SHOP MAX ${shopMaxLevel()}  ·  NEXT SPAWN ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
         for (i in 0 until 49) {
             val tier = board[i]
             val cell = boardCells[i]
@@ -217,7 +217,7 @@ class MainActivity : Activity() {
         }
         shopButton.isEnabled = board.any { it == 0 } && shopMaxLevel() >= 1
         upgradeButton.isEnabled = true
-        bossButton.text = "⚔  BOSS ARENA · \${bossWins} WINS"
+        bossButton.text = "⚔  BOSS ARENA · ${bossWins} WINS"
         scene.invalidate()
     }
 
@@ -227,7 +227,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Reach tier 3 to unlock the sword shop.", Toast.LENGTH_SHORT).show()
             return
         }
-        val choices = (1..cap).map { "Tier $it  ·  \${swordCost(it)} coins" }.toTypedArray()
+        val choices = (1..cap).map { "Tier $it  ·  ${swordCost(it)} coins" }.toTypedArray()
         AlertDialog.Builder(this).setTitle("SWORD SHOP · MAX TIER $cap")
             .setItems(choices) { _, which -> buySword(which + 1) }
             .setNegativeButton("CLOSE", null).show()
@@ -251,9 +251,9 @@ class MainActivity : Activity() {
 
     private fun showUpgrades() {
         val options = arrayOf(
-            "Spawn speed · Lv.$speedLevel · \${upgradeCost(speedLevel, 1)} coins",
-            "Sword damage · Lv.$damageLevel · \${upgradeCost(damageLevel, 2)} coins",
-            "Passive income · Lv.$incomeLevel · \${upgradeCost(incomeLevel, 3)} coins"
+            "Spawn speed · Lv.$speedLevel · ${upgradeCost(speedLevel, 1)} coins",
+            "Sword damage · Lv.$damageLevel · ${upgradeCost(damageLevel, 2)} coins",
+            "Passive income · Lv.$incomeLevel · ${upgradeCost(incomeLevel, 3)} coins"
         )
         AlertDialog.Builder(this).setTitle("FORGE UPGRADES")
             .setItems(options) { _, which -> buyUpgrade(which) }
@@ -282,15 +282,15 @@ class MainActivity : Activity() {
         if (bossHpLeft < 0 || bossHpLeft > hpMax) bossHpLeft = hpMax
         val damage = (totalDamage() - boss.armor).coerceAtLeast(1)
         AlertDialog.Builder(this)
-            .setTitle("BOSS · \${boss.name}")
-            .setMessage("HP: $bossHpLeft / $hpMax\nARMOR: \${boss.armor}\nYOUR DAMAGE PER STRIKE: $damage\n\nBoss stats are fixed. Its visual design can be varied by the local design generator.")
+            .setTitle("BOSS · ${boss.name}")
+            .setMessage("HP: $bossHpLeft / $hpMax\nARMOR: ${boss.armor}\nYOUR DAMAGE PER STRIKE: $damage\n\nBoss stats are fixed. Its visual design can be varied by the local design generator.")
             .setPositiveButton("ATTACK") { _, _ ->
                 bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
                 if (bossHpLeft == 0) {
                     coins += boss.reward
                     bossWins++
                     bossHpLeft = -1
-                    Toast.makeText(this, "BOSS DEFEATED · +\${boss.reward} COINS", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "BOSS DEFEATED · +${boss.reward} COINS", Toast.LENGTH_LONG).show()
                 }
                 refreshUi(); saveGame(); showBoss()
             }
