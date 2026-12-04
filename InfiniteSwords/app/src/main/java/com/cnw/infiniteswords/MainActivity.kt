@@ -37,7 +37,7 @@ class MainActivity : Activity() {
     private lateinit var scene: Sword3DView
     private lateinit var stats: TextView
     private lateinit var boardGrid: GridLayout
-    private lateinit var boardCells: Array<Button>
+    private lateinit var boardCells: Array<SwordCellView>
     private lateinit var info: TextView
     private lateinit var aiStatus: TextView
     private lateinit var heroView: HeroView
@@ -143,12 +143,9 @@ class MainActivity : Activity() {
             useDefaultMargins = false
         }
         boardCells = Array(49) { index ->
-            Button(this).apply {
-                textSize = 10f; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
-                setPadding(0, 0, 0, 0); isAllCaps = false
-                setOnClickListener { onCellTap(index) }
-                boardGrid.addView(this, GridLayout.LayoutParams().apply {
-                    width = 0; height = dp(((resources.configuration.screenWidthDp - 36) / 7).coerceIn(32, 48))
+            SwordCellView(this) { onCellTap(index) }.also { cell ->
+                boardGrid.addView(cell, GridLayout.LayoutParams().apply {
+                    width = 0; height = dp(((resources.configuration.screenWidthDp - 36) / 7).coerceIn(36, 54))
                     columnSpec = GridLayout.spec(index % 7, 1f)
                     rowSpec = GridLayout.spec(index / 7, 1f)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -246,8 +243,8 @@ class MainActivity : Activity() {
     private fun animateCell(index: Int) {
         if (!::boardCells.isInitialized) return
         val cell = boardCells[index]
-        cell.animate().cancel(); cell.scaleX = .72f; cell.scaleY = .72f; cell.alpha = .55f
-        cell.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).start()
+        cell.animate().cancel(); cell.scaleX = .55f; cell.scaleY = .55f; cell.alpha = .25f; cell.rotation = -18f
+        cell.animate().scaleX(1f).scaleY(1f).alpha(1f).rotation(0f).setDuration(420).start()
     }
 
     private fun areAdjacent(a: Int, b: Int): Boolean {
@@ -274,14 +271,7 @@ class MainActivity : Activity() {
         for (i in 0 until 49) {
             val tier = board[i]
             val cell = boardCells[i]
-            cell.text = if (tier == 0) "·" else "T$tier"
-            val hue = ((tier * 31) % 360).toFloat()
-            val color = if (tier == 0) Color.rgb(19, 27, 52) else Color.HSVToColor(floatArrayOf(hue, .65f, .72f))
-            cell.background = GradientDrawable().apply {
-                setColor(color); cornerRadius = dp(6).toFloat()
-                setStroke(dp(if (i == selected) 3 else 1), if (i == selected) Color.WHITE else Color.rgb(74, 91, 139))
-            }
-            cell.setTextColor(if (tier == 0) Color.rgb(84, 100, 142) else Color.WHITE)
+            cell.setSword(tier, i == selected)
         }
         shopButton.isEnabled = board.any { it == 0 } && shopMaxLevel() >= 1
         upgradeButton.isEnabled = true
