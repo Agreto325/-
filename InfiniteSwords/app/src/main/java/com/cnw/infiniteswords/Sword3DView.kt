@@ -19,6 +19,7 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
         preserveEGLContextOnPause = true
     }
     fun playMergeEffect() { rendererImpl.pulse() }
+    fun setAiModel(model: LocalSwordAI) { queueEvent { rendererImpl.setAiModel(model) } }
 
     private class SwordRenderer(private val tierProvider: () -> Int) : GLSurfaceView.Renderer {
         private var program = 0
@@ -35,6 +36,7 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
         private var angle = 0f
         private var pulse = 0f
         private var builtTier = -1
+        private var aiModel: LocalSwordAI? = null
 
         override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
             GLES20.glClearColor(.025f, .035f, .085f, 1f)
@@ -114,6 +116,7 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
         }
 
         fun pulse() { pulse = 1f }
+        fun setAiModel(model: LocalSwordAI) { aiModel = model; builtTier = -1 }
 
         private fun colorToArray(color: Int): FloatArray = floatArrayOf(
             Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f
@@ -122,51 +125,81 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
         private fun buildMesh(tier: Int) {
             builtTier = tier
             val b = MeshBuilder()
+            val d = aiModel?.design(tier, tier * 7919 + 104729) ?: SwordDesign(
+                .25f, 2.55f, .55f, .45f, .72f, .18f, .5f, .58f, .18f, 5, 5, .6f
+            )
             val hue = ((tier * 31) % 360).toFloat()
             val hsv = floatArrayOf(hue, .62f, 1f)
             val bladeColor = colorToArray(Color.HSVToColor(hsv))
-            val darkColor = colorToArray(Color.HSVToColor(floatArrayOf(hue, .85f, .42f)))
+            val darkColor = colorToArray(Color.HSVToColor(floatArrayOf(hue, .85f, .34f)))
             val gold = floatArrayOf(1f, .72f, .25f)
             val silver = floatArrayOf(.82f, .9f, 1f)
+            val bright = floatArrayOf(.28f, .82f, 1f)
 
-            // Faceted, beveled blade with a pointed tip and visible thickness.
+            // Neural output changes blade silhouette, length, curvature and tip profile.
+            val w = d.bladeWidth
+            val len = d.bladeLength
+            val bend = (d.curve - .5f) * .34f
+            val shoulder = w * (.72f + d.tipShape * .48f)
+            val tipX = bend * .55f
             b.prism(
-                listOf(floatArrayOf(-.24f,.05f,0f), floatArrayOf(.24f,.05f,0f),
-                    floatArrayOf(.17f,2.25f,0f), floatArrayOf(0f,2.9f,0f), floatArrayOf(-.17f,2.25f,0f)),
-                .085f, bladeColor, darkColor
+                listOf(
+                    floatArrayOf(-w, .05f, 0f),
+                    floatArrayOf(w, .05f, 0f),
+                    floatArrayOf(shoulder + bend * .18f, len * .76f, 0f),
+                    floatArrayOf(tipX + w * (d.tipShape - .5f) * .22f, len, 0f),
+                    floatArrayOf(-shoulder + bend * .18f, len * .76f, 0f)
+                ), .075f + d.ornament * .025f, bladeColor, darkColor
             )
-            b.box(0f, 1.35f, .095f, .035f, .95f, .012f, silver)
-            b.box(0f, .28f, .11f, .09f, .11f, .018f, gold)
+            b.box(bend * .12f, len * .43f, .086f, .018f + d.ornament * .018f, len * .31f, .012f, silver)
+            b.box(0f, .24f, .105f, w * .42f, .07f, .02f, gold)
 
-            // Curved-looking multi-segment crossguard.
-            b.box(-.48f, -.02f, 0f, .34f, .095f, .12f, gold)
-            b.box(.48f, -.02f, 0f, .34f, .095f, .12f, gold)
-            b.box(0f, -.01f, 0f, .2f, .15f, .16f, darkColor)
-            b.sphere(-.78f, -.02f, 0f, .12f, gold, 8, 8)
-            b.sphere(.78f, -.02f, 0f, .12f, gold, 8, 8)
+            // Guard geometry is generated with model-selected width and sweep.
+            val gw = d.guardWidth
+            val drop = d.guardDrop
+            val sweep = (d.guardStyle - .5f) * .26f
+            b.box(-gw * .43f, -.02f - drop, 0f, gw * .48f, .075f, .12f, gold)
+            b.box(gw * .43f, -.02f - drop, 0f, gw * .48f, .075f, .12f, gold)
+            b.box(-gw * .68f, -.02f - drop - sweep, 0f, .10f, .09f, .105f, silver)
+            b.box(gw * .68f, -.02f - drop + sweep, 0f, .10f, .09f, .105f, silver)
+            b.box(0f, -.01f, 0f, .18f, .15f, .16f, darkColor)
+            b.sphere(-gw * .92f, -.02f - drop - sweep, 0f, .10f + d.ornament * .045f, gold, 10, 8)
+            b.sphere(gw * .92f, -.02f - drop + sweep, 0f, .10f + d.ornament * .045f, gold, 10, 8)
 
-            // Wrapped grip, collars and pommel.
-            b.cylinder(0f, -.58f, 0f, .115f, .58f, darkColor, 12)
-            for (i in 0..5) b.box(0f, -.27f - i * .095f, .11f, .13f, .025f, .025f, gold)
-            b.cylinder(0f, -.94f, 0f, .19f, .12f, gold, 12)
-            b.sphere(0f, -1.12f, 0f, .19f, bladeColor, 12, 10)
-            b.sphere(0f, -.01f, .18f, .105f, gold, 12, 10)
-
-            // Tier ornaments and a changing aura ring make higher tiers visually distinct.
-            val gems = min(2 + tier / 2, 10)
-            for (i in 0 until gems) {
-                val y = .35f + (i % 5) * .38f
-                val side = if (i % 2 == 0) -.27f else .27f
-                b.sphere(side, y, .12f, .055f + (tier % 4) * .008f, if (i % 2 == 0) gold else silver, 8, 7)
+            // Grip and pommel proportions also come from neural inference.
+            val gripY = -.12f - d.gripLength / 2f
+            b.cylinder(0f, gripY, 0f, .105f, d.gripLength, darkColor, 12)
+            for (i in 0..5) {
+                val yy = -.22f - i * (d.gripLength / 6f)
+                b.box(0f, yy, .105f, .12f, .018f, .024f, if (i % 2 == 0) gold else silver)
             }
-            if (tier >= 3) b.torus(0f, 1.1f, 0f, .42f + (tier % 4) * .045f, .025f, gold, 36, 8)
-            if (tier >= 6) {
-                b.torus(0f, .7f, 0f, .62f, .018f, silver, 36, 6)
-                b.sphere(0f, 2.35f, .08f, .14f, gold, 12, 10)
+            val pommelY = -.18f - d.gripLength - d.pommelSize
+            b.cylinder(0f, -.18f - d.gripLength, 0f, d.pommelSize * .78f, .09f, gold, 12)
+            b.sphere(0f, pommelY, 0f, d.pommelSize, bladeColor, 12, 10)
+            b.sphere(0f, -.01f, .17f, .09f + d.ornament * .035f, gold, 12, 10)
+
+            // Runes, gems and floating rings are independent 3D geometry.
+            for (i in 0 until d.gemCount.coerceAtMost(9)) {
+                val y = .35f + (i % 5) * (len * .105f)
+                val side = if (i % 2 == 0) -1f else 1f
+                val gemColor = if (i % 3 == 0) bright else if (i % 3 == 1) gold else silver
+                b.sphere(side * (w * 1.18f), y, .12f, .045f + d.ornament * .035f, gemColor, 8, 7)
+            }
+            for (i in 0 until d.runeCount.coerceAtMost(10)) {
+                val y = .48f + i * (len * .075f)
+                val side = if (i % 2 == 0) -1f else 1f
+                b.box(side * (w * .55f), y, .092f, .018f, .045f, .012f, if (i % 2 == 0) gold else bright)
+            }
+            if (tier >= 3 || d.ornament > .55f) {
+                b.torus(0f, len * .42f, 0f, .34f + d.ornament * .22f, .018f + d.ornament * .018f, gold, 36, 8)
+            }
+            if (tier >= 6 || d.ornament > .78f) {
+                b.torus(0f, len * .27f, 0f, .48f + d.ornament * .18f, .014f, silver, 36, 6)
+                b.sphere(0f, len * .84f, .08f, .10f + d.ornament * .06f, bright, 12, 10)
             }
             if (tier >= 10) {
-                b.sphere(-.42f, 1.55f, 0f, .11f, silver, 10, 8)
-                b.sphere(.42f, 1.55f, 0f, .11f, silver, 10, 8)
+                b.sphere(-w * 1.8f, len * .58f, 0f, .10f, silver, 10, 8)
+                b.sphere(w * 1.8f, len * .58f, 0f, .10f, silver, 10, 8)
             }
             val data = b.toFloatArray()
             vertexCount = data.size / 6
