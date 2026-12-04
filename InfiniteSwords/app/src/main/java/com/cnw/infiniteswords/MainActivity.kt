@@ -1,6 +1,7 @@
 package com.cnw.infiniteswords
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -329,7 +330,7 @@ class MainActivity : Activity() {
     private fun saveGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
         prefs.edit()
-            .putString("board", board.mapIndexedNotNull { i, v -> if (v > 0) "$i:$v" else null }.joinToString(","))
+            .putString("board", board.indices.filter { board[it] > 0 }.joinToString(",") { i -> "$i:${board[i]}" })
             .putLong("coinsMilli", (coins * 1000).toLong())
             .putInt("shards", shards)
             .putInt("incomeLevel", incomeLevel)
