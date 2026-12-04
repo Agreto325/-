@@ -27,6 +27,9 @@ class MainActivity : Activity() {
     private var speedLevel = 0
     private var bossWins = 0
     private var bossHpLeft = -1
+    private var heroHp = 100
+    private var heroVitalityLevel = 0
+    private var heroPowerLevel = 0
     private var lastTick = System.currentTimeMillis()
     private var spawnElapsed = 0L
     private lateinit var scene: Sword3DView
@@ -35,6 +38,9 @@ class MainActivity : Activity() {
     private lateinit var boardCells: Array<Button>
     private lateinit var info: TextView
     private lateinit var aiStatus: TextView
+    private lateinit var heroView: HeroView
+    private lateinit var heroStats: TextView
+    private lateinit var heroHpBar: ProgressBar
     private lateinit var shopButton: Button
     private lateinit var upgradeButton: Button
     private lateinit var bossButton: Button
@@ -45,6 +51,7 @@ class MainActivity : Activity() {
             val elapsed = ((now - lastTick).coerceAtLeast(0L) / 1000.0).coerceAtMost(60.0)
             lastTick = now
             coins += passiveIncome() * elapsed
+            heroHp = (heroHp + ((1 + heroVitalityLevel) * elapsed).toInt()).coerceAtMost(heroMaxHp())
             spawnElapsed += (elapsed * 1000).toLong()
             val interval = spawnIntervalMs()
             if (spawnElapsed >= interval && board.any { it == 0 }) {
@@ -90,8 +97,25 @@ class MainActivity : Activity() {
             textSize = 10f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
         }
         root.addView(aiStatus, LinearLayout.LayoutParams(-1, 20))
+        heroView = HeroView(this)
+        heroStats = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        heroHpBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = heroMaxHp(); progress = heroHp
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(68, 211, 142))
+        }
+        val heroPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(14).toFloat() }
+        }
+        heroPanel.addView(heroView, LinearLayout.LayoutParams(dp(76), dp(86)))
+        val heroInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10),0,0,0) }
+        heroInfo.addView(heroStats)
+        heroInfo.addView(heroHpBar, LinearLayout.LayoutParams(-1, dp(12)).apply { topMargin = dp(7) })
+        heroPanel.addView(heroInfo, LinearLayout.LayoutParams(0,-2,1f))
+        root.addView(heroPanel, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(5); bottomMargin = dp(5) })
         scene = Sword3DView(this) { highestLevel() }
-        root.addView(scene, LinearLayout.LayoutParams(-1, 190))
+        root.addView(scene, LinearLayout.LayoutParams(-1, dp(145)))
         info = TextView(this).apply {
             textSize = 11f; setTextColor(Color.rgb(183, 199, 235)); gravity = Gravity.CENTER
             setPadding(2, 5, 2, 5)
@@ -113,7 +137,7 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, 0); isAllCaps = false
                 setOnClickListener { onCellTap(index) }
                 boardGrid.addView(this, GridLayout.LayoutParams().apply {
-                    width = 0; height = dp(39)
+                    width = 0; height = dp(((resources.configuration.screenWidthDp - 36) / 7).coerceIn(32, 48))
                     columnSpec = GridLayout.spec(index % 7, 1f)
                     rowSpec = GridLayout.spec(index / 7, 1f)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -151,6 +175,7 @@ class MainActivity : Activity() {
     }
 
     private fun highestLevel(): Int = board.maxOrNull()?.coerceAtLeast(1) ?: 1
+    private fun heroMaxHp(): Int = 100 + heroVitalityLevel * 25
     private fun swordCount(): Int = board.count { it > 0 }
     private fun passiveIncome(): Double {
         val base = board.filter { it > 0 }.sumOf { .2 * 1.65.pow((it - 1).coerceAtMost(18).toDouble()) }
@@ -158,7 +183,7 @@ class MainActivity : Activity() {
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { it.toDouble().pow(1.45) }
-        return (base * (1.0 + damageLevel * .3)).roundToInt().coerceAtLeast(1)
+        return (base * (1.0 + damageLevel * .3)).roundToInt().coerceAtLeast(1) + heroPowerLevel * 4
     }
     private fun spawnIntervalMs(): Long = (30000L * .82.pow(speedLevel)).toLong().coerceAtLeast(6000L)
     private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceAtLeast(0)
@@ -176,6 +201,7 @@ class MainActivity : Activity() {
             val tier = board[index]
             board[index] = tier + 1
             board[selected] = 0
+            animateCell(index)
             selected = -1
             coins += 3.0 * (tier + 1)
             if ((tier + 1) % 5 == 0) shards++
@@ -186,6 +212,13 @@ class MainActivity : Activity() {
             selected = index
         }
         refreshUi()
+    }
+
+    private fun animateCell(index: Int) {
+        if (!::boardCells.isInitialized) return
+        val cell = boardCells[index]
+        cell.animate().cancel(); cell.scaleX = .72f; cell.scaleY = .72f; cell.alpha = .55f
+        cell.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).start()
     }
 
     private fun areAdjacent(a: Int, b: Int): Boolean {
@@ -203,6 +236,9 @@ class MainActivity : Activity() {
     private fun refreshUi() {
         if (!::stats.isInitialized) return
         stats.text = "◆ ${coins.toLong()}  ·  +${"%.1f".format(passiveIncome())}/s     ✧ $shards     ⚔ ${swordCount()}/49"
+        heroStats.text = "THE FORGEBORN · LV ${1 + heroPowerLevel + heroVitalityLevel} · ${heroHp}/${heroMaxHp()} HP"
+        heroHpBar.max = heroMaxHp(); heroHpBar.progress = heroHp
+        heroView.setHealth(heroHp.toFloat() / heroMaxHp())
         info.text = "MAX TIER ${highestLevel()}  ·  SPAWN MIN ${highestLevel()}  ·  SHOP MAX ${shopMaxLevel()}  ·  NEXT SPAWN ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
         for (i in 0 until 49) {
             val tier = board[i]
@@ -254,7 +290,9 @@ class MainActivity : Activity() {
         val options = arrayOf(
             "Spawn speed · Lv.$speedLevel · ${upgradeCost(speedLevel, 1)} coins",
             "Sword damage · Lv.$damageLevel · ${upgradeCost(damageLevel, 2)} coins",
-            "Passive income · Lv.$incomeLevel · ${upgradeCost(incomeLevel, 3)} coins"
+            "Passive income · Lv.$incomeLevel · ${upgradeCost(incomeLevel, 3)} coins",
+            "Hero vitality · Lv.$heroVitalityLevel · ${upgradeCost(heroVitalityLevel, 4)} coins",
+            "Hero power · Lv.$heroPowerLevel · ${upgradeCost(heroPowerLevel, 5)} coins"
         )
         AlertDialog.Builder(this).setTitle("FORGE UPGRADES")
             .setItems(options) { _, which -> buyUpgrade(which) }
@@ -262,17 +300,17 @@ class MainActivity : Activity() {
     }
 
     private fun upgradeCost(level: Int, kind: Int): Int =
-        (if (kind == 1) 100 else if (kind == 2) 120 else 90) * (level + 1) * (level + 1)
+        (when (kind) { 1 -> 100; 2 -> 120; 3 -> 90; 4 -> 110; else -> 130 }) * (level + 1) * (level + 1)
 
     private fun buyUpgrade(kind: Int) {
-        val level = when (kind) { 0 -> speedLevel; 1 -> damageLevel; else -> incomeLevel }
+        val level = when (kind) { 0 -> speedLevel; 1 -> damageLevel; 2 -> incomeLevel; 3 -> heroVitalityLevel; else -> heroPowerLevel }
         val cost = upgradeCost(level, kind + 1)
         if (coins < cost) {
             Toast.makeText(this, "Not enough coins.", Toast.LENGTH_SHORT).show()
             return
         }
         coins -= cost
-        when (kind) { 0 -> speedLevel++; 1 -> damageLevel++; else -> incomeLevel++ }
+        when (kind) { 0 -> speedLevel++; 1 -> damageLevel++; 2 -> incomeLevel++; 3 -> { heroVitalityLevel++; heroHp += 25 }; else -> heroPowerLevel++ }
         refreshUi(); saveGame()
         Toast.makeText(this, "UPGRADE PURCHASED", Toast.LENGTH_SHORT).show()
     }
@@ -285,8 +323,14 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("BOSS · ${boss.name}")
             .setMessage("HP: $bossHpLeft / $hpMax\nARMOR: ${boss.armor}\nYOUR DAMAGE PER STRIKE: $damage\n\nBoss stats are fixed. Its visual design can be varied by the local design generator.")
-            .setPositiveButton("ATTACK") { _, _ ->
+            .setPositiveButton("ARCANE STRIKE") { _, _ ->
+                heroView.playAttack()
                 bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
+                if (bossHpLeft > 0) {
+                    val incoming = (boss.hp / 18 - heroPowerLevel * 2).coerceAtLeast(3)
+                    heroHp = (heroHp - incoming).coerceAtLeast(0)
+                    if (heroHp == 0) { heroHp = heroMaxHp() / 2; bossHpLeft = boss.hp }
+                }
                 if (bossHpLeft == 0) {
                     coins += boss.reward
                     bossWins++
@@ -338,6 +382,7 @@ class MainActivity : Activity() {
             .putInt("speedLevel", speedLevel)
             .putInt("bossWins", bossWins)
             .putInt("bossHpLeft", bossHpLeft)
+            .putInt("heroHp", heroHp).putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
             .putLong("spawnElapsed", spawnElapsed)
             .apply()
     }
@@ -351,6 +396,9 @@ class MainActivity : Activity() {
         speedLevel = prefs.getInt("speedLevel", 0)
         bossWins = prefs.getInt("bossWins", 0)
         bossHpLeft = prefs.getInt("bossHpLeft", -1)
+        heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0)
+        heroPowerLevel = prefs.getInt("heroPowerLevel", 0)
+        heroHp = prefs.getInt("heroHp", 100).coerceIn(0, 100 + heroVitalityLevel * 25)
         spawnElapsed = prefs.getLong("spawnElapsed", 0L)
         val saved = prefs.getString("board", null)
         if (saved == null) {
