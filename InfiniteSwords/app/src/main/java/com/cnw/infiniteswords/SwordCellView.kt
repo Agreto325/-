@@ -28,6 +28,7 @@ class SwordCellView(
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+    private var dropTarget = false
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     init {
@@ -39,13 +40,12 @@ class SwordCellView(
                 DragEvent.ACTION_DRAG_STARTED ->
                     event.clipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
                 DragEvent.ACTION_DRAG_ENTERED -> {
-                    if (tier == 0) {
-                        paint.color = 0xFF5A9FEA.toInt()
-                        invalidate()
-                    }
+                    dropTarget = true
+                    invalidate()
                     true
                 }
                 DragEvent.ACTION_DRAG_EXITED -> {
+                    dropTarget = false
                     invalidate()
                     true
                 }
@@ -55,6 +55,8 @@ class SwordCellView(
                     source != null
                 }
                 DragEvent.ACTION_DRAG_ENDED -> {
+                    dropTarget = false
+                    alpha = 1f
                     invalidate()
                     true
                 }
@@ -104,12 +106,14 @@ class SwordCellView(
     private fun beginSwordDrag(): Boolean {
         val clip = ClipData.newPlainText("sword-cell", id.toString())
         val shadow = DragShadowBuilder(this)
-        return if (android.os.Build.VERSION.SDK_INT >= 24) {
+        val started = if (android.os.Build.VERSION.SDK_INT >= 24) {
             startDragAndDrop(clip, shadow, null, 0)
         } else {
             @Suppress("DEPRECATION")
             startDrag(clip, shadow, null, 0)
         }
+        if (started) alpha = .35f
+        return started
     }
 
     override fun performClick(): Boolean {
@@ -129,11 +133,11 @@ class SwordCellView(
         phase += dt * 1.65f
         val pulse = (sin(phase) * .5f + .5f)
         paint.style = Paint.Style.FILL
-        paint.color = if (tier == 0) 0xFF111B35.toInt() else 0xFF172747.toInt()
+        paint.color = if (dropTarget) 0xFF294D78.toInt() else if (tier == 0) 0xFF111B35.toInt() else 0xFF172747.toInt()
         canvas.drawRoundRect(RectF(1f, 1f, w-1f, h-1f), w*.16f, w*.16f, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = if (selected) 3f else 1.2f
-        paint.color = if (selected) Color.WHITE else if (tier > 0) tint(tier, 150) else 0xFF35466C.toInt()
+        paint.color = if (dropTarget) 0xFF8CEBFF.toInt() else if (selected) Color.WHITE else if (tier > 0) tint(tier, 150) else 0xFF35466C.toInt()
         canvas.drawRoundRect(RectF(1.5f,1.5f,w-1.5f,h-1.5f),w*.16f,w*.16f,paint)
         if (tier > 0) {
             val color = tint(tier, 255)
