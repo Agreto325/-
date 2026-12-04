@@ -31,6 +31,8 @@ class MainActivity : Activity() {
     private var heroXp = 0
     private var heroVitalityLevel = 0
     private var heroPowerLevel = 0
+    private val swordEnhancements = IntArray(31)
+    private var selectedSwordTier = 1
     private var lastTick = System.currentTimeMillis()
     private var spawnElapsed = 0L
     private lateinit var scene: Sword3DView
@@ -160,6 +162,9 @@ class MainActivity : Activity() {
         actions.addView(shopButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
         actions.addView(upgradeButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(4) })
         root.addView(actions)
+        val arsenalButton = makeButton("SWORD ARSENAL · CUSTOM FORGING", false)
+        arsenalButton.setOnClickListener { showArsenal() }
+        root.addView(arsenalButton, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(7) })
         bossButton = makeButton("⚔  CHALLENGE THE BOSS", true)
         bossButton.setOnClickListener { showBoss() }
         root.addView(bossButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
@@ -203,11 +208,15 @@ class MainActivity : Activity() {
     }
     private fun swordCount(): Int = board.count { it > 0 }
     private fun passiveIncome(): Double {
-        val base = board.filter { it > 0 }.sumOf { .2 * 1.65.pow((it - 1).coerceAtMost(18).toDouble()) }
+        val base = board.filter { it > 0 }.sumOf { tier ->
+            .2 * 1.65.pow((tier - 1).coerceAtMost(18).toDouble()) * (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .08)
+        }
         return base * (1.0 + incomeLevel * .25)
     }
     private fun totalDamage(): Int {
-        val base = board.filter { it > 0 }.sumOf { it.toDouble().pow(1.45) }
+        val base = board.filter { it > 0 }.sumOf { tier ->
+            tier.toDouble().pow(1.45) * (1.0 + swordEnhancements[tier.coerceAtMost(30)] * .12)
+        }
         return (base * (1.0 + damageLevel * .3)).roundToInt().coerceAtLeast(1) + heroPowerLevel * 4 + (heroLevel - 1) * 2
     }
     private fun spawnIntervalMs(): Long = (30000L * .82.pow(speedLevel)).toLong().coerceAtLeast(6000L)
@@ -360,6 +369,30 @@ class MainActivity : Activity() {
         showPage(body)
     }
 
+
+    private fun showArsenal() {
+        val body = page("SWORD ARSENAL", "Select an unlocked sword rank and permanently improve its blade mastery.")
+        val preview = Sword3DView(this) { selectedSwordTier }
+        body.addView(preview, LinearLayout.LayoutParams(-1, dp(220)))
+        for (tier in 1..highestLevel().coerceAtMost(30)) {
+            val rank = swordEnhancements[tier]
+            val cost = 100 * (rank + 1) * (rank + 1)
+            val button = makeButton("TIER " + tier + "  ·  FORGE LV " + rank + "  ·  " + cost + " COINS", tier == selectedSwordTier)
+            button.setOnClickListener {
+                selectedSwordTier = tier
+                if (coins >= cost) {
+                    coins -= cost
+                    swordEnhancements[tier]++
+                    saveGame()
+                    Toast.makeText(this, "TIER " + tier + " REFORGED", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, "NOT ENOUGH COINS", Toast.LENGTH_SHORT).show()
+                showArsenal()
+            }
+            body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(7) })
+        }
+        showPage(body)
+    }
+
     private fun upgradeCost(level: Int, kind: Int): Int =
         (when (kind) { 1 -> 100; 2 -> 120; 3 -> 90; 4 -> 110; else -> 130 }) * (level + 1) * (level + 1)
 
@@ -469,6 +502,7 @@ class MainActivity : Activity() {
             .putInt("bossHpLeft", bossHpLeft)
             .putInt("heroHp", heroHp).putInt("heroLevel", heroLevel).putInt("heroXp", heroXp)
             .putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
+            .putString("swordEnhancements", swordEnhancements.joinToString(","))
             .putLong("spawnElapsed", spawnElapsed)
             .apply()
     }
@@ -484,6 +518,9 @@ class MainActivity : Activity() {
         bossHpLeft = prefs.getInt("bossHpLeft", -1)
         heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0)
         heroPowerLevel = prefs.getInt("heroPowerLevel", 0)
+        prefs.getString("swordEnhancements", null)?.split(",")?.forEachIndexed { index, value ->
+            if (index in swordEnhancements.indices) swordEnhancements[index] = value.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        }
         heroLevel = prefs.getInt("heroLevel", 1).coerceAtLeast(1)
         heroXp = prefs.getInt("heroXp", 0).coerceAtLeast(0)
         heroHp = prefs.getInt("heroHp", 100).coerceIn(0, heroMaxHp())
