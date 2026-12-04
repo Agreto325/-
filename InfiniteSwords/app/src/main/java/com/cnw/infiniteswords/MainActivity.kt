@@ -7,6 +7,9 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.math.*
 import kotlin.random.Random
 
@@ -16,6 +19,7 @@ class MainActivity : Activity() {
     private var shards = 0
     private lateinit var scene: Sword3DView
     private lateinit var stats: TextView
+    private lateinit var aiStatus: TextView
     private lateinit var inventoryLabel: TextView
     private lateinit var mergeButton: Button
     private lateinit var summonButton: Button
@@ -40,6 +44,12 @@ class MainActivity : Activity() {
             setPadding(0, 3, 0, 8)
         }
         root.addView(stats)
+        aiStatus = TextView(this).apply {
+            text = "LOCAL DESIGN AI · checking model"
+            textSize = 11f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 6)
+        }
+        root.addView(aiStatus, LinearLayout.LayoutParams(-1, 24))
         scene = Sword3DView(this) { highestLevel() }
         root.addView(scene, LinearLayout.LayoutParams(-1, 0, 1f))
         inventoryLabel = TextView(this).apply {
@@ -61,6 +71,43 @@ class MainActivity : Activity() {
         root.addView(earn, LinearLayout.LayoutParams(-1, 46).apply { topMargin = 7 })
         setContentView(root)
         refreshUi()
+        loadLocalAiModel()
+    }
+
+
+    private fun loadLocalAiModel() {
+        val modelFile = File(filesDir, "sword_design_model_v1.json")
+        if (modelFile.exists()) {
+            try {
+                scene.setAiModel(LocalSwordAI.fromJson(modelFile.readText()))
+                aiStatus.text = "✦ LOCAL DESIGN AI · READY OFFLINE"
+                return
+            } catch (_: Exception) {
+                modelFile.delete()
+            }
+        }
+        aiStatus.text = "LOCAL DESIGN AI · downloading model once…"
+        Thread {
+            try {
+                val connection = (URL("https://raw.githubusercontent.com/Agreto325/-/main/InfiniteSwords/ai/sword_design_model.json").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    requestMethod = "GET"
+                }
+                val modelText = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val model = LocalSwordAI.fromJson(modelText)
+                modelFile.writeText(modelText)
+                runOnUiThread {
+                    scene.setAiModel(model)
+                    aiStatus.text = "✦ LOCAL DESIGN AI · DOWNLOADED & SAVED OFFLINE"
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    aiStatus.text = "LOCAL DESIGN AI · BUILT-IN GENERATOR (NETWORK UNAVAILABLE)"
+                }
+            }
+        }.start()
     }
 
     private fun makeButton(label: String, primary: Boolean): Button = Button(this).apply {
