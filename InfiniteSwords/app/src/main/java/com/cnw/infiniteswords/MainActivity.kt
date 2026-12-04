@@ -132,13 +132,13 @@ class MainActivity : Activity() {
             textSize = 11f; setTextColor(Color.rgb(183, 199, 235)); gravity = Gravity.CENTER
             setPadding(2, 5, 2, 5)
         }
-        root.addView(info)
+        root.addView(info, LinearLayout.LayoutParams(-1, -2))
         val boardTitle = TextView(this).apply {
             text = "FORGE GRID · 7 × 7"; textSize = 13f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 7, 0, 6)
+            setPadding(0, dp(7), 0, dp(6))
         }
-        root.addView(boardTitle)
+        root.addView(boardTitle, LinearLayout.LayoutParams(-1, -2))
         boardGrid = GridLayout(this).apply {
             rowCount = 7; columnCount = 7; alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
@@ -154,7 +154,7 @@ class MainActivity : Activity() {
                 })
             }
         }
-        root.addView(boardGrid)
+        root.addView(boardGrid, LinearLayout.LayoutParams(-1, -2))
         upgradeButton = makeButton("FORGE UPGRADES  ·  IMPROVE YOUR KINGDOM", false)
         upgradeButton.setOnClickListener { showUpgrades() }
         root.addView(upgradeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
@@ -355,7 +355,7 @@ class MainActivity : Activity() {
                 setMargins(dp(2), 0, dp(2), 0)
             })
         }
-        shell.addView(dock, LinearLayout.LayoutParams(-1, dp(78)))
+        shell.addView(dock, LinearLayout.LayoutParams(-1, dp(82)))
         return shell
     }
 
