@@ -210,7 +210,7 @@ class MainActivity : Activity() {
     private fun passiveIncome(): Double {
         // 2.25x tier growth guarantees a merge beats two parent swords; mastery carries forward.
         val base = board.filter { it > 0 }.sumOf { tier ->
-            .2 * 2.25.pow((tier - 1).coerceAtMost(18).toDouble()) *
+            .2 * 2.25.pow((tier - 1).toDouble()) *
                 (1.0 + masteryRanks(tier) * .06)
         }
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier
@@ -579,6 +579,7 @@ class MainActivity : Activity() {
 
     private fun showBoss() {
         val boss = bossFor(bossWins)
+        val scaledReward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
         if (bossHpLeft < 0 || bossHpLeft > boss.hp) bossHpLeft = boss.hp
         val body = page("GODFALL ARENA", "A dedicated boss encounter. Strike, survive and claim rewards.")
         body.addView(BossView(this), LinearLayout.LayoutParams(-1, dp(250)))
@@ -588,7 +589,7 @@ class MainActivity : Activity() {
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 91, 112))
         }
         body.addView(TextView(this).apply {
-            text = boss.name + "  -  " + bossHpLeft + " / " + boss.hp + " HP\nARMOR " + boss.armor + "  -  REWARD " + boss.reward + " COINS"
+            text = boss.name + "  -  " + bossHpLeft + " / " + boss.hp + " HP\nARMOR " + boss.armor + "  -  REWARD " + scaledReward + " COINS"
             textSize = 14f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -613,11 +614,11 @@ class MainActivity : Activity() {
                     if (heroHp == 0) { heroHp = heroMaxHp() / 2; bossHpLeft = boss.hp }
                 }
                 if (bossHpLeft == 0) {
-                    coins += boss.reward
+                    coins += scaledReward
                     awardBossExperience(bossWins)
                     bossWins++
                     bossHpLeft = -1
-                    Toast.makeText(this@MainActivity, "BOSS REWARD - " + boss.reward + " COINS", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "BOSS REWARD - " + scaledReward + " COINS", Toast.LENGTH_LONG).show()
                 }
                 refreshUi()
                 saveGame()
