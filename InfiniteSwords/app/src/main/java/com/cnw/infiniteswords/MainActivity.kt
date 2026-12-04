@@ -152,7 +152,7 @@ class MainActivity : Activity() {
     private fun highestLevel(): Int = board.maxOrNull()?.coerceAtLeast(1) ?: 1
     private fun swordCount(): Int = board.count { it > 0 }
     private fun passiveIncome(): Double {
-        val base = board.filter { it > 0 }.sumOf { .2 * 1.65.pow((it - 1).coerceAtMost(18)) }
+        val base = board.filter { it > 0 }.sumOf { .2 * 1.65.pow((it - 1).coerceAtMost(18).toDouble()) }
         return base * (1.0 + incomeLevel * .25)
     }
     private fun totalDamage(): Int {
@@ -283,7 +283,7 @@ class MainActivity : Activity() {
         val damage = (totalDamage() - boss.armor).coerceAtLeast(1)
         AlertDialog.Builder(this)
             .setTitle("BOSS · \${boss.name}")
-            .setMessage("HP: $bossHpLeft / $hpMax\\nARMOR: \${boss.armor}\\nYOUR DAMAGE PER STRIKE: $damage\\n\\nBoss stats are fixed. Its visual design can be varied by the local design generator.")
+            .setMessage("HP: $bossHpLeft / $hpMax\nARMOR: \${boss.armor}\nYOUR DAMAGE PER STRIKE: $damage\n\nBoss stats are fixed. Its visual design can be varied by the local design generator.")
             .setPositiveButton("ATTACK") { _, _ ->
                 bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
                 if (bossHpLeft == 0) {
