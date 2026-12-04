@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK # includes local sword AI
 on:
   push:
     paths:
