@@ -154,7 +154,7 @@ class MainActivity : Activity() {
         stats.text = "◆  $coins COINS       ✧  $shards SHARDS       ⚔  $total SWORDS"
         val rows = inventory.filterValues { it > 0 }.entries
         inventoryLabel.text = if (rows.isEmpty()) "YOUR FORGE IS EMPTY" else
-            rows.takeLast(3).joinToString("     ") { "T\${it.key}  ×\${it.value}" }
+            rows.toList().takeLast(3).joinToString("     ") { "T\${it.key}  ×\${it.value}" }
         val hasPair = inventory.values.any { it >= 2 }
         mergeButton.isEnabled = hasPair
         mergeButton.alpha = if (hasPair) 1f else .58f
