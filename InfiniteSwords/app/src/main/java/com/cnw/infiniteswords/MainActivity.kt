@@ -2,7 +2,10 @@ package com.cnw.infiniteswords
 
 import android.app.Activity
 import android.os.Bundle
-import android.graphics.*
+import android.os.Handler
+import android.os.Looper
+import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -14,15 +17,52 @@ import kotlin.math.*
 import kotlin.random.Random
 
 class MainActivity : Activity() {
-    private val inventory = sortedMapOf<Int, Int>()
-    private var coins = 40
+    private val board = IntArray(49)
+    private var coins = 40.0
     private var shards = 0
+    private var selected = -1
+    private var incomeLevel = 0
+    private var damageLevel = 0
+    private var speedLevel = 0
+    private var bossWins = 0
+    private var bossHpLeft = -1
+    private var lastTick = System.currentTimeMillis()
+    private var spawnElapsed = 0L
     private lateinit var scene: Sword3DView
     private lateinit var stats: TextView
+    private lateinit var boardGrid: GridLayout
+    private lateinit var boardCells: Array<Button>
+    private lateinit var info: TextView
     private lateinit var aiStatus: TextView
-    private lateinit var inventoryLabel: TextView
-    private lateinit var mergeButton: Button
-    private lateinit var summonButton: Button
+    private lateinit var shopButton: Button
+    private lateinit var upgradeButton: Button
+    private lateinit var bossButton: Button
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            val elapsed = ((now - lastTick).coerceAtLeast(0L) / 1000.0).coerceAtMost(60.0)
+            lastTick = now
+            coins += passiveIncome() * elapsed
+            spawnElapsed += (elapsed * 1000).toLong()
+            val interval = spawnIntervalMs()
+            if (spawnElapsed >= interval && board.any { it == 0 }) {
+                spawnSword()
+                spawnElapsed %= interval
+            }
+            refreshUi()
+            saveGame()
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    private data class Boss(val name: String, val hp: Int, val armor: Int, val reward: Int)
+    private val bosses = listOf(
+        Boss("IRON GOLEM", 120, 3, 100),
+        Boss("ASHEN WYRM", 260, 8, 220),
+        Boss("VOID TITAN", 520, 15, 500),
+        Boss("ETERNAL DRAGON", 1100, 25, 1200)
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,49 +71,231 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(9, 12, 29)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 12, 20, 12)
+            setPadding(14, 8, 14, 12)
             setBackgroundColor(Color.rgb(9, 12, 29))
         }
         root.addView(TextView(this).apply {
-            text = "INFINITE SWORDS ³ᴰ"; textSize = 23f; setTextColor(Color.WHITE)
+            text = "INFINITE SWORDS ³ᴰ"; textSize = 22f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            letterSpacing = .12f
-        }, LinearLayout.LayoutParams(-1, 48))
+            letterSpacing = .1f
+        }, LinearLayout.LayoutParams(-1, 42))
         stats = TextView(this).apply {
-            textSize = 14f; setTextColor(Color.rgb(184, 199, 235)); gravity = Gravity.CENTER
-            setPadding(0, 3, 0, 8)
+            textSize = 13f; setTextColor(Color.rgb(184, 199, 235)); gravity = Gravity.CENTER
+            setPadding(0, 3, 0, 5)
         }
         root.addView(stats)
         aiStatus = TextView(this).apply {
-            text = "LOCAL DESIGN AI · checking model"
-            textSize = 11f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 6)
+            text = "LOCAL DESIGN AI · CHECKING"
+            textSize = 10f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
         }
-        root.addView(aiStatus, LinearLayout.LayoutParams(-1, 24))
+        root.addView(aiStatus, LinearLayout.LayoutParams(-1, 20))
         scene = Sword3DView(this) { highestLevel() }
-        root.addView(scene, LinearLayout.LayoutParams(-1, 0, 1f))
-        inventoryLabel = TextView(this).apply {
-            textSize = 13f; setTextColor(Color.rgb(192, 205, 239)); gravity = Gravity.CENTER
-            setPadding(4, 8, 4, 10); setBackgroundColor(Color.rgb(17, 24, 49))
+        root.addView(scene, LinearLayout.LayoutParams(-1, 190))
+        info = TextView(this).apply {
+            textSize = 11f; setTextColor(Color.rgb(183, 199, 235)); gravity = Gravity.CENTER
+            setPadding(2, 5, 2, 5)
         }
-        root.addView(inventoryLabel, LinearLayout.LayoutParams(-1, 58))
-        mergeButton = makeButton("⚔  MERGE TWO IDENTICAL SWORDS", true)
-        mergeButton.setOnClickListener { mergePair() }
-        root.addView(mergeButton, LinearLayout.LayoutParams(-1, 58).apply { topMargin = 10 })
-        summonButton = makeButton("＋  SUMMON A LEVEL 1 SWORD · 20 COINS", false)
-        summonButton.setOnClickListener { summonSword() }
-        root.addView(summonButton, LinearLayout.LayoutParams(-1, 50).apply { topMargin = 7 })
-        val earn = makeButton("✦  CLAIM FORGE COINS", false)
-        earn.setOnClickListener {
-            coins += 5 + highestLevel() * 2
-            refreshUi(); saveGame()
+        root.addView(info)
+        val boardTitle = TextView(this).apply {
+            text = "FORGE GRID · 7 × 7"; textSize = 13f; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 7, 0, 6)
         }
-        root.addView(earn, LinearLayout.LayoutParams(-1, 46).apply { topMargin = 7 })
-        setContentView(root)
+        root.addView(boardTitle)
+        boardGrid = GridLayout(this).apply {
+            rowCount = 7; columnCount = 7; alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+        }
+        boardCells = Array(49) { index ->
+            Button(this).apply {
+                textSize = 10f; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+                setPadding(0, 0, 0, 0); isAllCaps = false
+                setOnClickListener { onCellTap(index) }
+                boardGrid.addView(this, GridLayout.LayoutParams().apply {
+                    width = 0; height = dp(39)
+                    columnSpec = GridLayout.spec(index % 7, 1f)
+                    rowSpec = GridLayout.spec(index / 7, 1f)
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                })
+            }
+        }
+        root.addView(boardGrid)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        shopButton = makeButton("SWORD SHOP", true)
+        shopButton.setOnClickListener { showShop() }
+        upgradeButton = makeButton("UPGRADES", false)
+        upgradeButton.setOnClickListener { showUpgrades() }
+        actions.addView(shopButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
+        actions.addView(upgradeButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(4) })
+        root.addView(actions)
+        bossButton = makeButton("⚔  CHALLENGE THE BOSS", true)
+        bossButton.setOnClickListener { showBoss() }
+        root.addView(bossButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
+        setContentView(ScrollView(this).apply { addView(root) })
         refreshUi()
         loadLocalAiModel()
+        lastTick = System.currentTimeMillis()
+        handler.postDelayed(tick, 1000)
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun makeButton(label: String, primary: Boolean): Button = Button(this).apply {
+        text = label; textSize = 12f; isAllCaps = false; setTextColor(Color.WHITE)
+        background = GradientDrawable(
+            if (primary) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM,
+            if (primary) intArrayOf(Color.rgb(89, 66, 225), Color.rgb(23, 147, 220))
+            else intArrayOf(Color.rgb(31, 43, 79), Color.rgb(20, 29, 57))
+        ).apply { cornerRadius = dp(16).toFloat(); if (!primary) setStroke(dp(1), Color.rgb(70, 91, 150)) }
+    }
+
+    private fun highestLevel(): Int = board.maxOrNull()?.coerceAtLeast(1) ?: 1
+    private fun swordCount(): Int = board.count { it > 0 }
+    private fun passiveIncome(): Double {
+        val base = board.filter { it > 0 }.sumOf { .2 * 1.65.pow((it - 1).coerceAtMost(18)) }
+        return base * (1.0 + incomeLevel * .25)
+    }
+    private fun totalDamage(): Int {
+        val base = board.filter { it > 0 }.sumOf { it.toDouble().pow(1.45) }
+        return (base * (1.0 + damageLevel * .3)).roundToInt().coerceAtLeast(1)
+    }
+    private fun spawnIntervalMs(): Long = (30000L * .82.pow(speedLevel)).toLong().coerceAtLeast(6000L)
+    private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceAtLeast(0)
+    private fun swordCost(level: Int): Int = (20.0 * 1.9.pow(level - 1)).roundToInt()
+
+    private fun onCellTap(index: Int) {
+        if (board[index] == 0) {
+            if (selected >= 0) selected = -1
+            refreshUi()
+            return
+        }
+        if (selected == index) {
+            selected = -1
+        } else if (selected >= 0 && board[selected] == board[index] && areAdjacent(selected, index)) {
+            val tier = board[index]
+            board[index] = tier + 1
+            board[selected] = 0
+            selected = -1
+            coins += 3.0 * (tier + 1)
+            if ((tier + 1) % 5 == 0) shards++
+            scene.playMergeEffect()
+            Toast.makeText(this, "SWORD EVOLVED · TIER \${tier + 1}", Toast.LENGTH_SHORT).show()
+            saveGame()
+        } else {
+            selected = index
+        }
+        refreshUi()
+    }
+
+    private fun areAdjacent(a: Int, b: Int): Boolean {
+        val ax = a % 7; val ay = a / 7; val bx = b % 7; val by = b / 7
+        return abs(ax - bx) + abs(ay - by) == 1
+    }
+
+    private fun spawnSword() {
+        val empty = board.indices.filter { board[it] == 0 }
+        if (empty.isEmpty()) return
+        val floor = highestLevel()
+        board[empty.random()] = floor
+    }
+
+    private fun refreshUi() {
+        if (!::stats.isInitialized) return
+        stats.text = "◆ \${coins.toLong()}  ·  +\${"%.1f".format(passiveIncome())}/s     ✧ $shards     ⚔ \${swordCount()}/49"
+        info.text = "MAX TIER \${highestLevel()}  ·  SPAWN MIN \${highestLevel()}  ·  SHOP MAX \${shopMaxLevel()}  ·  NEXT SPAWN \${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
+        for (i in 0 until 49) {
+            val tier = board[i]
+            val cell = boardCells[i]
+            cell.text = if (tier == 0) "·" else "T$tier"
+            val hue = ((tier * 31) % 360).toFloat()
+            val color = if (tier == 0) Color.rgb(19, 27, 52) else Color.HSVToColor(floatArrayOf(hue, .65f, .72f))
+            cell.background = GradientDrawable().apply {
+                setColor(color); cornerRadius = dp(6).toFloat()
+                setStroke(dp(if (i == selected) 3 else 1), if (i == selected) Color.WHITE else Color.rgb(74, 91, 139))
+            }
+            cell.setTextColor(if (tier == 0) Color.rgb(84, 100, 142) else Color.WHITE)
+        }
+        shopButton.isEnabled = board.any { it == 0 } && shopMaxLevel() >= 1
+        upgradeButton.isEnabled = true
+        bossButton.text = "⚔  BOSS ARENA · \${bossWins} WINS"
+        scene.invalidate()
+    }
+
+    private fun showShop() {
+        val cap = shopMaxLevel()
+        if (cap < 1) {
+            Toast.makeText(this, "Reach tier 3 to unlock the sword shop.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val choices = (1..cap).map { "Tier $it  ·  \${swordCost(it)} coins" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("SWORD SHOP · MAX TIER $cap")
+            .setItems(choices) { _, which -> buySword(which + 1) }
+            .setNegativeButton("CLOSE", null).show()
+    }
+
+    private fun buySword(level: Int) {
+        if (level > shopMaxLevel() || board.none { it == 0 }) {
+            Toast.makeText(this, "Not available: board full or tier locked.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val cost = swordCost(level)
+        if (coins < cost) {
+            Toast.makeText(this, "Not enough coins.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        coins -= cost
+        val empty = board.indices.filter { board[it] == 0 }
+        board[empty.random()] = level
+        refreshUi(); saveGame()
+    }
+
+    private fun showUpgrades() {
+        val options = arrayOf(
+            "Spawn speed · Lv.$speedLevel · \${upgradeCost(speedLevel, 1)} coins",
+            "Sword damage · Lv.$damageLevel · \${upgradeCost(damageLevel, 2)} coins",
+            "Passive income · Lv.$incomeLevel · \${upgradeCost(incomeLevel, 3)} coins"
+        )
+        AlertDialog.Builder(this).setTitle("FORGE UPGRADES")
+            .setItems(options) { _, which -> buyUpgrade(which) }
+            .setNegativeButton("CLOSE", null).show()
+    }
+
+    private fun upgradeCost(level: Int, kind: Int): Int =
+        (if (kind == 1) 100 else if (kind == 2) 120 else 90) * (level + 1) * (level + 1)
+
+    private fun buyUpgrade(kind: Int) {
+        val level = when (kind) { 0 -> speedLevel; 1 -> damageLevel; else -> incomeLevel }
+        val cost = upgradeCost(level, kind + 1)
+        if (coins < cost) {
+            Toast.makeText(this, "Not enough coins.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        coins -= cost
+        when (kind) { 0 -> speedLevel++; 1 -> damageLevel++; else -> incomeLevel++ }
+        refreshUi(); saveGame()
+        Toast.makeText(this, "UPGRADE PURCHASED", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showBoss() {
+        val boss = bosses[min(bossWins, bosses.lastIndex)]
+        val hpMax = boss.hp
+        if (bossHpLeft < 0 || bossHpLeft > hpMax) bossHpLeft = hpMax
+        val damage = (totalDamage() - boss.armor).coerceAtLeast(1)
+        AlertDialog.Builder(this)
+            .setTitle("BOSS · \${boss.name}")
+            .setMessage("HP: $bossHpLeft / $hpMax\\nARMOR: \${boss.armor}\\nYOUR DAMAGE PER STRIKE: $damage\\n\\nBoss stats are fixed. Its visual design can be varied by the local design generator.")
+            .setPositiveButton("ATTACK") { _, _ ->
+                bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
+                if (bossHpLeft == 0) {
+                    coins += boss.reward
+                    bossWins++
+                    bossHpLeft = -1
+                    Toast.makeText(this, "BOSS DEFEATED · +\${boss.reward} COINS", Toast.LENGTH_LONG).show()
+                }
+                refreshUi(); saveGame(); showBoss()
+            }
+            .setNegativeButton("RETREAT", null).show()
+    }
 
     private fun loadLocalAiModel() {
         val modelFile = File(filesDir, "sword_design_model_v1.json")
@@ -82,17 +304,13 @@ class MainActivity : Activity() {
                 scene.setAiModel(LocalSwordAI.fromJson(modelFile.readText()))
                 aiStatus.text = "✦ LOCAL DESIGN AI · READY OFFLINE"
                 return
-            } catch (_: Exception) {
-                modelFile.delete()
-            }
+            } catch (_: Exception) { modelFile.delete() }
         }
-        aiStatus.text = "LOCAL DESIGN AI · downloading model once…"
+        aiStatus.text = "LOCAL DESIGN AI · DOWNLOADING MODEL ONCE"
         Thread {
             try {
                 val connection = (URL("https://raw.githubusercontent.com/Agreto325/-/main/InfiniteSwords/ai/sword_design_model.json").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 12000
-                    readTimeout = 12000
-                    requestMethod = "GET"
+                    connectTimeout = 12000; readTimeout = 12000; requestMethod = "GET"
                 }
                 val modelText = connection.inputStream.bufferedReader().use { it.readText() }
                 connection.disconnect()
@@ -100,90 +318,70 @@ class MainActivity : Activity() {
                 modelFile.writeText(modelText)
                 runOnUiThread {
                     scene.setAiModel(model)
-                    aiStatus.text = "✦ LOCAL DESIGN AI · DOWNLOADED & SAVED OFFLINE"
+                    aiStatus.text = "✦ LOCAL DESIGN AI · SAVED FOR OFFLINE"
                 }
             } catch (_: Exception) {
-                runOnUiThread {
-                    aiStatus.text = "LOCAL DESIGN AI · BUILT-IN GENERATOR (NETWORK UNAVAILABLE)"
-                }
+                runOnUiThread { aiStatus.text = "LOCAL DESIGN AI · BUILT-IN GENERATOR" }
             }
         }.start()
     }
 
-    private fun makeButton(label: String, primary: Boolean): Button = Button(this).apply {
-        text = label; textSize = if (primary) 15f else 12f; isAllCaps = false
-        setTextColor(Color.WHITE)
-        background = GradientDrawable(
-            if (primary) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM,
-            if (primary) intArrayOf(Color.rgb(89, 66, 225), Color.rgb(23, 147, 220))
-            else intArrayOf(Color.rgb(31, 43, 79), Color.rgb(20, 29, 57))
-        ).apply {
-            cornerRadius = 22f
-            if (!primary) setStroke(1, Color.rgb(70, 91, 150))
-        }
-    }
-
-    private fun highestLevel(): Int = inventory.filterValues { it > 0 }.keys.maxOrNull() ?: 1
-
-    private fun mergePair() {
-        val pairLevel = inventory.entries.firstOrNull { it.value >= 2 }?.key
-        if (pairLevel == null) {
-            Toast.makeText(this, "Need two identical swords. Summon another one!", Toast.LENGTH_SHORT).show()
-            return
-        }
-        inventory[pairLevel] = inventory.getValue(pairLevel) - 2
-        inventory[pairLevel + 1] = (inventory[pairLevel + 1] ?: 0) + 1
-        coins += 3 * (pairLevel + 1)
-        if ((pairLevel + 1) % 5 == 0) shards++
-        refreshUi(); scene.playMergeEffect(); saveGame()
-        Toast.makeText(this, "SWORD EVOLVED · TIER " + (pairLevel + 1), Toast.LENGTH_SHORT).show()
-    }
-
-    private fun summonSword() {
-        if (coins < 20) {
-            Toast.makeText(this, "Not enough coins. Claim forge coins first.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        coins -= 20
-        inventory[1] = (inventory[1] ?: 0) + 1
-        refreshUi(); saveGame()
-    }
-
-    private fun refreshUi() {
-        val total = inventory.values.sum()
-        stats.text = "◆  $coins COINS       ✧  $shards SHARDS       ⚔  $total SWORDS"
-        val rows = inventory.filterValues { it > 0 }.entries
-        inventoryLabel.text = if (rows.isEmpty()) "YOUR FORGE IS EMPTY" else
-            rows.toList().takeLast(3).joinToString("     ") { "T\${it.key}  ×\${it.value}" }
-        val hasPair = inventory.values.any { it >= 2 }
-        mergeButton.isEnabled = hasPair
-        mergeButton.alpha = if (hasPair) 1f else .58f
-        summonButton.isEnabled = coins >= 20
-        summonButton.alpha = if (coins >= 20) 1f else .58f
-        scene.invalidate()
-    }
-
     private fun saveGame() {
-        val encoded = inventory.entries.joinToString(",") { it.key.toString() + ":" + it.value }
-        getSharedPreferences("save", MODE_PRIVATE).edit()
-            .putString("inventory", encoded).putInt("coins", coins).putInt("shards", shards).apply()
+        val prefs = getSharedPreferences("save", MODE_PRIVATE)
+        prefs.edit()
+            .putString("board", board.mapIndexedNotNull { i, v -> if (v > 0) "$i:$v" else null }.joinToString(","))
+            .putLong("coinsMilli", (coins * 1000).toLong())
+            .putInt("shards", shards)
+            .putInt("incomeLevel", incomeLevel)
+            .putInt("damageLevel", damageLevel)
+            .putInt("speedLevel", speedLevel)
+            .putInt("bossWins", bossWins)
+            .putInt("bossHpLeft", bossHpLeft)
+            .putLong("spawnElapsed", spawnElapsed)
+            .apply()
     }
 
     private fun loadGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
-        coins = prefs.getInt("coins", 40); shards = prefs.getInt("shards", 0)
-        val encoded = prefs.getString("inventory", null)
-        if (encoded == null) inventory[1] = 2
-        else encoded.split(",").forEach { token ->
-            val parts = token.split(":")
-            if (parts.size == 2) {
-                val tier = parts[0].toIntOrNull(); val count = parts[1].toIntOrNull()
-                if (tier != null && count != null && tier > 0 && count >= 0) inventory[tier] = count
+        coins = prefs.getLong("coinsMilli", 40000L) / 1000.0
+        shards = prefs.getInt("shards", 0)
+        incomeLevel = prefs.getInt("incomeLevel", 0)
+        damageLevel = prefs.getInt("damageLevel", 0)
+        speedLevel = prefs.getInt("speedLevel", 0)
+        bossWins = prefs.getInt("bossWins", 0)
+        bossHpLeft = prefs.getInt("bossHpLeft", -1)
+        spawnElapsed = prefs.getLong("spawnElapsed", 0L)
+        val saved = prefs.getString("board", null)
+        if (saved == null) {
+            board[23] = 1; board[24] = 1
+        } else saved.split(",").forEach { token ->
+            val p = token.split(":")
+            if (p.size == 2) {
+                val index = p[0].toIntOrNull(); val tier = p[1].toIntOrNull()
+                if (index != null && index in 0..48 && tier != null && tier > 0) board[index] = tier
             }
         }
     }
 
-    override fun onPause() { scene.onPause(); saveGame(); super.onPause() }
-    override fun onResume() { super.onResume(); if (::scene.isInitialized) scene.onResume() }
+    override fun onPause() {
+        handler.removeCallbacks(tick)
+        if (::scene.isInitialized) scene.onPause()
+        saveGame()
+        super.onPause()
+    }
 
+    override fun onResume() {
+        super.onResume()
+        if (::scene.isInitialized) scene.onResume()
+        if (::stats.isInitialized) {
+            lastTick = System.currentTimeMillis()
+            handler.removeCallbacks(tick)
+            handler.postDelayed(tick, 1000)
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(tick)
+        super.onDestroy()
+    }
 }
