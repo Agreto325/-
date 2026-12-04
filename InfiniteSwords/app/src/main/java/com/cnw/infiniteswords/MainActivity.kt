@@ -48,7 +48,7 @@ class MainActivity : Activity() {
     private lateinit var heroHpBar: ProgressBar
     private lateinit var shopButton: Button
     private lateinit var upgradeButton: Button
-    private lateinit var bossButton: Button
+    private lateinit var forgeScreen: View
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -84,14 +84,14 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(9, 12, 29)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 8, 14, 12)
+            setPadding(dp(12), dp(7), dp(12), dp(8))
             setBackgroundColor(Color.rgb(9, 12, 29))
         }
         root.addView(TextView(this).apply {
             text = "INFINITE SWORDS ³ᴰ"; textSize = 22f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = .1f
-        }, LinearLayout.LayoutParams(-1, 42))
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         stats = TextView(this).apply {
             textSize = 13f; setTextColor(Color.rgb(184, 199, 235)); gravity = Gravity.CENTER
             setPadding(0, 3, 0, 5)
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
             text = "LOCAL DESIGN AI · CHECKING"
             textSize = 10f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
         }
-        root.addView(aiStatus, LinearLayout.LayoutParams(-1, 20))
+        root.addView(aiStatus, LinearLayout.LayoutParams(-1, dp(20)))
         heroView = HeroView(this)
         heroStats = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
         heroHpBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -144,9 +144,9 @@ class MainActivity : Activity() {
             useDefaultMargins = false
         }
         boardCells = Array(49) { index ->
-            SwordCellView(this) { onCellTap(index) }.also { cell ->
+            SwordCellView(this, { onCellTap(index) }, { source -> onCellDrop(source, index) }).also { cell ->
                 boardGrid.addView(cell, GridLayout.LayoutParams().apply {
-                    width = 0; height = dp(((resources.configuration.screenWidthDp - 36) / 7).coerceIn(36, 54))
+                    width = 0; height = dp(((resources.configuration.screenWidthDp - 52) / 7).coerceIn(30, 58))
                     columnSpec = GridLayout.spec(index % 7, 1f)
                     rowSpec = GridLayout.spec(index / 7, 1f)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -154,21 +154,15 @@ class MainActivity : Activity() {
             }
         }
         root.addView(boardGrid)
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        shopButton = makeButton("SWORD SHOP", true)
-        shopButton.setOnClickListener { showShop() }
-        upgradeButton = makeButton("UPGRADES", false)
+        upgradeButton = makeButton("FORGE UPGRADES  ·  IMPROVE YOUR KINGDOM", false)
         upgradeButton.setOnClickListener { showUpgrades() }
-        actions.addView(shopButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
-        actions.addView(upgradeButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(4) })
-        root.addView(actions)
-        val arsenalButton = makeButton("SWORD ARSENAL · CUSTOM FORGING", false)
-        arsenalButton.setOnClickListener { showArsenal() }
-        root.addView(arsenalButton, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(7) })
-        bossButton = makeButton("⚔  CHALLENGE THE BOSS", true)
-        bossButton.setOnClickListener { showBoss() }
-        root.addView(bossButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
-        setContentView(ScrollView(this).apply { addView(root) })
+        root.addView(upgradeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        val forgeScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(root)
+        }
+        forgeScreen = screenWithDock(forgeScroll)
+        setContentView(forgeScreen)
         refreshUi()
         loadLocalAiModel()
         lastTick = System.currentTimeMillis()
@@ -224,28 +218,57 @@ class MainActivity : Activity() {
     private fun swordCost(level: Int): Int = (20.0 * 1.9.pow(level - 1)).roundToInt()
 
     private fun onCellTap(index: Int) {
-        if (board[index] == 0) {
-            if (selected >= 0) selected = -1
-            refreshUi()
-            return
-        }
-        if (selected == index) {
+        if (selected < 0) {
+            if (board[index] > 0) selected = index
+        } else if (selected == index) {
             selected = -1
-        } else if (selected >= 0 && board[selected] == board[index] && areAdjacent(selected, index)) {
-            val tier = board[index]
-            board[index] = tier + 1
-            board[selected] = 0
-            animateCell(index)
-            selected = -1
-            coins += 3.0 * (tier + 1)
-            if ((tier + 1) % 5 == 0) shards++
-            scene.playMergeEffect()
-            Toast.makeText(this, "SWORD EVOLVED · TIER ${tier + 1}", Toast.LENGTH_SHORT).show()
-            saveGame()
         } else {
-            selected = index
+            moveSword(selected, index)
+            selected = -1
         }
         refreshUi()
+        saveGame()
+    }
+
+    private fun onCellDrop(source: Int, destination: Int) {
+        if (source !in board.indices || destination !in board.indices || source == destination) return
+        if (board[source] <= 0) return
+        moveSword(source, destination)
+        selected = -1
+        refreshUi()
+        saveGame()
+    }
+
+    private fun moveSword(source: Int, destination: Int) {
+        val movingTier = board[source]
+        if (movingTier <= 0) return
+        val targetTier = board[destination]
+        when {
+            targetTier == 0 -> {
+                board[destination] = movingTier
+                board[source] = 0
+                animateCell(destination)
+                Toast.makeText(this, "SWORD MOVED", Toast.LENGTH_SHORT).show()
+            }
+            targetTier == movingTier -> {
+                board[destination] = movingTier + 1
+                board[source] = 0
+                animateCell(destination)
+                coins += 3.0 * (movingTier + 1)
+                if ((movingTier + 1) % 5 == 0) shards++
+                if (::scene.isInitialized) scene.playMergeEffect()
+                Toast.makeText(this, "SWORD EVOLVED · TIER " + (movingTier + 1), Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                board[source] = targetTier
+                board[destination] = movingTier
+                animateCell(source)
+                animateCell(destination)
+                Toast.makeText(this, "SWORDS SWAPPED", Toast.LENGTH_SHORT).show()
+            }
+        }
+        refreshUi()
+        saveGame()
     }
 
     private fun animateCell(index: Int) {
@@ -253,11 +276,6 @@ class MainActivity : Activity() {
         val cell = boardCells[index]
         cell.animate().cancel(); cell.scaleX = .55f; cell.scaleY = .55f; cell.alpha = .25f; cell.rotation = -18f
         cell.animate().scaleX(1f).scaleY(1f).alpha(1f).rotation(0f).setDuration(420).start()
-    }
-
-    private fun areAdjacent(a: Int, b: Int): Boolean {
-        val ax = a % 7; val ay = a / 7; val bx = b % 7; val by = b / 7
-        return abs(ax - bx) + abs(ay - by) == 1
     }
 
     private fun spawnSword() {
@@ -281,9 +299,7 @@ class MainActivity : Activity() {
             val cell = boardCells[i]
             cell.setSword(tier, i == selected)
         }
-        shopButton.isEnabled = board.any { it == 0 } && shopMaxLevel() >= 1
         upgradeButton.isEnabled = true
-        bossButton.text = "⚔  BOSS ARENA · ${bossWins} WINS"
         scene.invalidate()
     }
 
@@ -312,15 +328,50 @@ class MainActivity : Activity() {
         return body
     }
 
+    private fun screenWithDock(content: View): LinearLayout {
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(8, 11, 25))
+        }
+        shell.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        val dock = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(7))
+            setBackgroundColor(Color.rgb(12, 19, 38))
+        }
+        val labels = arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSS")
+        for (index in labels.indices) {
+            dock.addView(GameNavItemView(this, index, labels[index], index == 0) {
+                when (index) {
+                    0 -> showForgeScreen()
+                    1 -> showShop()
+                    2 -> showArsenal()
+                    3 -> showHero()
+                    else -> showBoss()
+                }
+            }, LinearLayout.LayoutParams(0, dp(70), 1f).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            })
+        }
+        shell.addView(dock, LinearLayout.LayoutParams(-1, dp(78)))
+        return shell
+    }
+
+    private fun showForgeScreen() {
+        if (!::forgeScreen.isInitialized) return
+        if (::scene.isInitialized) scene.onResume()
+        setContentView(forgeScreen)
+        refreshUi()
+    }
+
     private fun showPage(body: LinearLayout) {
-        body.addView(makeButton("BACK TO FORGE", false).apply {
-            setOnClickListener {
-                handler.removeCallbacks(tick)
-                if (::scene.isInitialized) scene.onPause()
-                onCreate(null)
-            }
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(16) })
-        setContentView(ScrollView(this).apply { isFillViewport = true; addView(body) })
+        if (::scene.isInitialized) scene.onPause()
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(body)
+        }
+        setContentView(screenWithDock(scroll))
     }
 
     private fun showShop() {
@@ -336,6 +387,9 @@ class MainActivity : Activity() {
             button.setOnClickListener { buySword(level); showShop() }
             body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
         }
+        body.addView(makeButton("FORGE SYSTEM UPGRADES", false).apply {
+            setOnClickListener { showUpgrades() }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(18) })
         showPage(body)
     }
 
@@ -409,6 +463,39 @@ class MainActivity : Activity() {
         Toast.makeText(this, "UPGRADE PURCHASED", Toast.LENGTH_SHORT).show()
     }
 
+
+    private fun showHero() {
+        val body = page("THE FORGEBORN", "Your champion grows stronger after every god defeated.")
+        val portrait = HeroView(this)
+        portrait.setHealth(heroHp.toFloat() / heroMaxHp())
+        body.addView(portrait, LinearLayout.LayoutParams(-1, dp(210)))
+        body.addView(TextView(this).apply {
+            text = "LEVEL " + heroLevel + "     " + heroHp + " / " + heroMaxHp() + " HP"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(5))
+        })
+        val xp = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = xpForNextLevel()
+            progress = heroXp
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91,174,255))
+        }
+        body.addView(TextView(this).apply {
+            text = "HERO EXPERIENCE  " + heroXp + " / " + xpForNextLevel()
+            textSize = 12f
+            setTextColor(Color.rgb(165,184,224))
+            gravity = Gravity.CENTER
+        })
+        body.addView(xp, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(6) })
+        body.addView(makeButton("VITALITY · LV " + heroVitalityLevel + " · " + upgradeCost(heroVitalityLevel,4) + " COINS", false).apply {
+            setOnClickListener { buyUpgrade(3); showHero() }
+        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(16) })
+        body.addView(makeButton("POWER · LV " + heroPowerLevel + " · " + upgradeCost(heroPowerLevel,5) + " COINS", true).apply {
+            setOnClickListener { buyUpgrade(4); showHero() }
+        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
+        showPage(body)
+    }
 
     private fun showBoss() {
         val boss = bosses[min(bossWins, bosses.lastIndex)]
