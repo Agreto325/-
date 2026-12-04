@@ -1,33 +1,121 @@
 package com.cnw.infiniteswords
 
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.view.DragEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import kotlin.math.sin
 
-/** Animated, custom-drawn sword token used directly in each forge-grid cell. */
-class SwordCellView(context: Context, private val onTap: () -> Unit) : View(context) {
+/** Animated sword token with touch-drag support for free board rearrangement. */
+class SwordCellView(
+    context: Context,
+    private val onTap: () -> Unit,
+    private val onDropSword: (Int) -> Unit = {}
+) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var tier = 0
     private var selected = false
     private var phase = Math.random().toFloat() * 6.28f
     private var lastFrame = 0L
+    private var downX = 0f
+    private var downY = 0f
+    private var dragging = false
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     init {
         isClickable = true
-        setOnClickListener { onTap() }
+        isFocusable = true
         contentDescription = "Empty forge cell"
+        setOnDragListener { _, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED ->
+                    event.clipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    if (tier == 0) {
+                        paint.color = 0xFF5A9FEA.toInt()
+                        invalidate()
+                    }
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED -> {
+                    invalidate()
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    val source = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                    if (source != null) onDropSword(source)
+                    source != null
+                }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    invalidate()
+                    true
+                }
+                else -> true
+            }
+        }
     }
 
     fun setSword(level: Int, isSelected: Boolean) {
         tier = level
         selected = isSelected
-        contentDescription = if (level > 0) "Sword tier $level" else "Empty forge cell"
+        contentDescription = if (level > 0) "Sword tier $level. Drag to move or merge." else "Empty forge cell. Drop a sword here."
         invalidate()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                dragging = false
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!dragging && tier > 0) {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (dx * dx + dy * dy > touchSlop * touchSlop) {
+                        dragging = beginSwordDrag()
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!dragging) performClick()
+                dragging = false
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                dragging = false
+                return true
+            }
+        }
+        return true
+    }
+
+    private fun beginSwordDrag(): Boolean {
+        val clip = ClipData.newPlainText("sword-cell", id.toString())
+        val shadow = DragShadowBuilder(this)
+        return if (android.os.Build.VERSION.SDK_INT >= 24) {
+            startDragAndDrop(clip, shadow, null, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            startDrag(clip, shadow, null, 0)
+        }
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        onTap()
+        return true
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -40,9 +128,8 @@ class SwordCellView(context: Context, private val onTap: () -> Unit) : View(cont
         lastFrame = now
         phase += dt * 1.65f
         val pulse = (sin(phase) * .5f + .5f)
-        val bg = if (tier == 0) 0xFF111B35.toInt() else 0xFF172747.toInt()
         paint.style = Paint.Style.FILL
-        paint.color = bg
+        paint.color = if (tier == 0) 0xFF111B35.toInt() else 0xFF172747.toInt()
         canvas.drawRoundRect(RectF(1f, 1f, w-1f, h-1f), w*.16f, w*.16f, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = if (selected) 3f else 1.2f
@@ -61,7 +148,6 @@ class SwordCellView(context: Context, private val onTap: () -> Unit) : View(cont
             paint.style = Paint.Style.FILL
             paint.color = tint(tier, (35 + pulse*35).toInt())
             canvas.drawCircle(cx,h*.43f,w*.31f,paint)
-            // blade
             val blade = Path().apply {
                 moveTo(cx-w*.055f,h*.65f+bob)
                 lineTo(cx-w*.075f,h*.30f+bob)
@@ -74,7 +160,6 @@ class SwordCellView(context: Context, private val onTap: () -> Unit) : View(cont
             canvas.drawPath(blade,paint)
             paint.color = 0xFFE7F2FF.toInt()
             canvas.drawRect(cx-w*.012f,h*.27f+bob,cx+w*.012f,h*.57f+bob,paint)
-            // crossguard, grip and pommel
             paint.color = if (tier % 3 == 0) 0xFFFFD27A.toInt() else 0xFFB7C7DA.toInt()
             canvas.drawRoundRect(RectF(cx-w*.19f,h*.62f+bob,cx+w*.19f,h*.68f+bob),w*.025f,w*.025f,paint)
             paint.color = 0xFF5C3B32.toInt()
@@ -83,7 +168,7 @@ class SwordCellView(context: Context, private val onTap: () -> Unit) : View(cont
             canvas.drawCircle(cx,h*.84f+bob,w*.045f,paint)
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
-            paint.textSize = (w*.19f).coerceAtLeast(9f)
+            paint.textSize = (w*.19f).coerceAtLeast(8f)
             paint.color = Color.WHITE
             canvas.drawText("T$tier",cx,h*.96f,paint)
             postInvalidateOnAnimation()
