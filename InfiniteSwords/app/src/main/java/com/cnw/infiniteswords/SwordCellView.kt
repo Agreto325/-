@@ -144,18 +144,18 @@ class SwordCellView(
         paint.color = if (dropTarget) 0xFF8CEBFF.toInt() else if (selected) Color.WHITE else if (tier > 0) tint(tier, 150) else 0xFF35466C.toInt()
         canvas.drawRoundRect(RectF(1.5f,1.5f,w-1.5f,h-1.5f),w*.16f,w*.16f,paint)
         if (tier > 0) {
-            val color = tint(tier + variantSeed.mod(5), 255)
+            val color = tint(tier, 255)
             val cx = w*.5f
             val bob = sin(phase).toFloat() * h*.025f
             val style = kotlin.math.abs(variantSeed % 5)
             if (tier >= 4 || masteryRank > 0) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1f + pulse*1.5f
-                paint.color = tint(tier + variantSeed.mod(5), (55 + pulse*80).toInt())
+                paint.color = tint(tier, (55 + pulse*80).toInt())
                 canvas.drawCircle(cx,h*.43f,w*(.27f+pulse*.025f),paint)
             }
             paint.style = Paint.Style.FILL
-            paint.color = tint(tier + variantSeed.mod(5), (35 + pulse*35).toInt())
+            paint.color = tint(tier, (35 + pulse*35).toInt())
             canvas.drawCircle(cx,h*.43f,w*.31f,paint)
             val blade = Path().apply {
                 when (style) {
