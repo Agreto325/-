@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private var heroPageManaBar: ProgressBar? = null
     private var bossPageStatusView: TextView? = null
     private var bossPageHpBar: ProgressBar? = null
+    private var bossPageHpTextView: TextView? = null
     private var bossPageStrikeButton: Button? = null
     private var bossPageShieldButton: Button? = null
     private var bossPageHealButton: Button? = null
@@ -555,9 +556,14 @@ class MainActivity : Activity() {
         val boss = bossFor(bossWins)
         bossPageHpBar?.max = boss.hp
         bossPageHpBar?.progress = bossHpLeft.coerceIn(0, boss.hp)
+        bossPageHpTextView?.text = bossHpLeft.toString() + " / " + boss.hp +
+            (if (isEnglish) " HP" else " ОЗ") + " · " +
+            (if (isEnglish) "ARMOR " else "БРОНЯ ") + boss.armor + " · " +
+            (if (isEnglish) "REWARD " else "НАГРАДА ") +
+            (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
         bossPageStatusView?.text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
             " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
-            "\\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
+            "\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
             " · " + (if (isEnglish) "STRIKE " else "УРОН ") + (totalDamage() - boss.armor).coerceAtLeast(1) +
             " · " + (if (isEnglish) "SKILLS " else "НАВЫКИ ") + heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
         bossPageStrikeButton?.let {
@@ -654,6 +660,8 @@ class MainActivity : Activity() {
         if (!::forgeScreen.isInitialized) return
         activeTab = 0
         clearPageViewReferences()
+        arsenalPreviewView?.onPause()
+        arsenalPreviewView = null
         setContentView(forgeScreen)
         refreshUi()
     }
@@ -667,6 +675,7 @@ class MainActivity : Activity() {
         heroPageManaBar = null
         bossPageStatusView = null
         bossPageHpBar = null
+        bossPageHpTextView = null
         bossPageStrikeButton = null
         bossPageShieldButton = null
         bossPageHealButton = null
@@ -675,7 +684,11 @@ class MainActivity : Activity() {
 
     private fun showPage(body: LinearLayout, selectedTab: Int = 0) {
         activeTab = selectedTab
-        clearPageViewReferences()
+        if (selectedTab != 3 && selectedTab != 4) clearPageViewReferences()
+        if (selectedTab != 2) {
+            arsenalPreviewView?.onPause()
+            arsenalPreviewView = null
+        }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             addView(body)
@@ -960,6 +973,7 @@ class MainActivity : Activity() {
     }
 
     private fun showReincarnationConfirm() {
+        clearPageViewReferences()
         val earned = reincarnationReward()
         val body = page("РЕИНКАРНАЦИЯ", "Начни новый цикл и получи постоянное усиление.")
         body.addView(TextView(this).apply {
@@ -980,6 +994,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHero() {
+        clearPageViewReferences()
         val body = page("ГЕРОЙ", "Твой воин становится сильнее после каждой победы над боссом.")
         val portrait = HeroView(this)
         heroPagePortrait = portrait
@@ -1111,6 +1126,7 @@ class MainActivity : Activity() {
     }
 
     private fun showBoss() {
+        clearPageViewReferences()
         val boss = bossFor(bossWins)
         val reward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
         if (bossHpLeft < 0 || bossHpLeft > boss.hp) { bossHpLeft = boss.hp; saveBossProgress() }
@@ -1135,13 +1151,15 @@ class MainActivity : Activity() {
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 91, 112))
         }
         bossPageHpBar = hpBar
-        body.addView(TextView(this).apply {
+        val bossHpText = TextView(this).apply {
             text = bossHpLeft.toString() + " / " + boss.hp + (if (isEnglish) " HP" else " ОЗ") +
                 " · " + (if (isEnglish) "ARMOR " else "БРОНЯ ") + boss.armor +
                 " · " + (if (isEnglish) "REWARD " else "НАГРАДА ") + reward
             textSize = 12f; setTextColor(Color.rgb(220,225,242)); gravity = Gravity.CENTER
             setPadding(0, dp(4), 0, dp(6))
-        })
+        }
+        bossPageHpTextView = bossHpText
+        body.addView(bossHpText)
         body.addView(hpBar, LinearLayout.LayoutParams(-1, dp(12)))
         val bossStatus = TextView(this).apply {
             text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
@@ -1423,9 +1441,9 @@ class MainActivity : Activity() {
         applyOfflineManaRegen()
         heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0).coerceIn(0, 1_000_000)
         heroPowerLevel = prefs.getInt("heroPowerLevel", 0).coerceIn(0, 1_000_000)
-        heroSkillStrike = prefs.getInt("heroSkillStrike", 0).coerceAtLeast(0)
-        heroSkillShield = prefs.getInt("heroSkillShield", 0).coerceAtLeast(0)
-        heroSkillHeal = prefs.getInt("heroSkillHeal", 0).coerceAtLeast(0)
+        heroSkillStrike = prefs.getInt("heroSkillStrike", 0).coerceIn(0, 1_000_000)
+        heroSkillShield = prefs.getInt("heroSkillShield", 0).coerceIn(0, 1_000_000)
+        heroSkillHeal = prefs.getInt("heroSkillHeal", 0).coerceIn(0, 1_000_000)
         prefs.getString("swordEnhancements", null)?.split(",")?.forEachIndexed { index, value ->
             if (index in swordEnhancements.indices) swordEnhancements[index] = value.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0
         }
