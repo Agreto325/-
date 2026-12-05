@@ -297,7 +297,7 @@ class MainActivity : Activity() {
         body.addView(makeButton(if (isEnglish) "BACK TO FORGE" else "ВЕРНУТЬСЯ В КУЗНЮ", true).apply {
             setOnClickListener { showForgeScreen() }
         }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(22) })
-        showPage(body, 0)
+        showPage(body, 5)
     }
 
 
@@ -484,7 +484,7 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(5), dp(5), dp(7))
             setBackgroundColor(Color.rgb(12, 19, 38))
         }
-        val labels = if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ")
+        val labels = if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES", "SETTINGS") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ", "НАСТРОЙКИ")
         for (index in labels.indices) {
             dock.addView(GameNavItemView(this, index, labels[index], index == selectedTab) {
                 when (index) {
@@ -492,7 +492,8 @@ class MainActivity : Activity() {
                     1 -> showShop()
                     2 -> showArsenal()
                     3 -> showHero()
-                    else -> showBoss()
+                    4 -> showBoss()
+                    else -> showSettings()
                 }
             }, LinearLayout.LayoutParams(0, dp(70), 1f).apply {
                 setMargins(dp(2), 0, dp(2), 0)
