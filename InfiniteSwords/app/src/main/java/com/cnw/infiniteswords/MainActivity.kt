@@ -186,8 +186,123 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun translateText(source: String): String {
+        if (!isEnglish) return source
+        val exact = mapOf(
+            "КУЗНИЦА МАСТЕРСТВА" to "MASTERY FORGE",
+            "Сначала осмотри меч и будущую форму. Покупка происходит только по отдельной кнопке." to "Inspect the sword and preview its next form before buying.",
+            "МАГАЗИН МЕЧЕЙ" to "SWORD SHOP",
+            "Выбери уровень меча, чтобы добавить его на свободную клетку поля." to "Choose a sword tier to summon it onto an empty board cell.",
+            "Достигни 3-го уровня меча, чтобы открыть магазин." to "Reach sword tier 3 to unlock the shop.",
+            "УЛУЧШЕНИЯ ИГРОВЫХ СИСТЕМ" to "SYSTEM UPGRADES",
+            "УЛУЧШЕНИЯ" to "UPGRADES",
+            "Перед покупкой можно увидеть точный эффект каждого уровня." to "See the exact effect of each upgrade before purchasing.",
+            "ГЕРОЙ" to "HERO",
+            "Твой воин становится сильнее после каждой победы над боссом." to "Your warrior grows stronger after every boss victory.",
+            "АРЕНА БОССОВ" to "BOSS ARENA",
+            "Сражайся с боссом, выживай и забирай награду." to "Fight the boss, survive and claim your reward.",
+            "РЕИНКАРНАЦИЯ" to "REBIRTH",
+            "Начни новый цикл и получи постоянное усиление." to "Start a new run and gain a permanent bonus.",
+            "ПОКАЗАТЬ ТЕКУЩИЙ МЕЧ" to "SHOW CURRENT SWORD",
+            "ПРЕДПРОСМОТР УЛУЧШЕНИЯ" to "PREVIEW UPGRADE",
+            "СГЕНЕРИРОВАТЬ ДРУГОЙ ВАРИАНТ" to "GENERATE ANOTHER DESIGN",
+            "ПОДТВЕРДИТЬ РЕИНКАРНАЦИЮ" to "CONFIRM REBIRTH",
+            "ОТМЕНА · ПРОДОЛЖИТЬ ИГРУ" to "CANCEL · KEEP PLAYING",
+            "РЕИНКАРНИРОВАТЬ · СБРОСИТЬ ПРОГРЕСС" to "REBIRTH · RESET RUN",
+            "МАГИЧЕСКИЙ УДАР" to "ARCANE STRIKE",
+            "ВЫБРАТЬ УРОВЕНЬ МЕЧА" to "CHOOSE SWORD TIER",
+            "СКОРОСТЬ ПОЯВЛЕНИЯ" to "SPAWN SPEED",
+            "УРОН МЕЧЕЙ" to "SWORD DAMAGE",
+            "ПАССИВНЫЙ ДОХОД" to "PASSIVE INCOME",
+            "ЖИВУЧЕСТЬ ГЕРОЯ" to "HERO VITALITY",
+            "СИЛА ГЕРОЯ" to "HERO POWER",
+            "УЛУЧШИТЬ" to "UPGRADE",
+            "ЗОЛОТА" to "GOLD",
+            "Недостаточно золота." to "Not enough gold.",
+            "Недоступно: поле заполнено или уровень закрыт." to "Unavailable: board is full or tier is locked.",
+            "МЕЧ ПЕРЕМЕЩЁН" to "SWORD MOVED",
+            "МЕЧИ ПОМЕНЯНЫ МЕСТАМИ" to "SWORDS SWAPPED",
+            "МЕЧ ОБЪЕДИНЁН" to "SWORDS MERGED",
+            "МАСТЕРСТВО" to "MASTERY",
+            "ОПЫТ ГЕРОЯ" to "HERO XP",
+            "ОПЫТ" to "XP",
+            "УРОВЕНЬ ГЕРОЯ" to "HERO LEVEL",
+            "зол./с" to "gold/s",
+            "ОЗ" to "HP",
+            "БРОНЯ" to "ARMOR",
+            "НАГРАДА" to "REWARD",
+            "ОЧКОВ РЕИНКАРНАЦИИ" to "REBIRTH POINTS",
+            "ОЧКИ РЕИНКАРНАЦИИ" to "REBIRTH POINTS",
+            "НАКОПЛЕНО" to "BANKED",
+            "ЗА СБРОС" to "NEXT RESET",
+            "ПОЛЕ КУЗНИ" to "FORGE BOARD",
+            "МАКС. УРОВЕНЬ" to "MAX TIER",
+            "ПОЯВЛЕНИЕ" to "SPAWN TIER",
+            "МАГАЗИН ДО" to "SHOP UP TO",
+            "СЛЕД. МЕЧ ЧЕРЕЗ" to "NEXT SWORD IN"
+        )
+        exact[source]?.let { return it }
+        var result = source
+        for ((ru, en) in exact.entries.sortedByDescending { it.key.length }) {
+            if (ru.length > 3 && result.contains(ru)) result = result.replace(ru, en)
+        }
+        return result
+    }
+
+    private fun translateTree(view: View) {
+        if (!isEnglish) return
+        if (view is TextView) view.text = translateText(view.text.toString())
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) translateTree(view.getChildAt(i))
+        }
+    }
+
+    private fun showSettings() {
+        val body = page(if (isEnglish) "SETTINGS" else "НАСТРОЙКИ",
+            if (isEnglish) "Language, account and cloud options." else "Язык, аккаунт и облачные функции.")
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "LANGUAGE" else "ЯЗЫК"
+            textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(14), 0, dp(8))
+        })
+        body.addView(makeButton(if (isEnglish) "✓ ENGLISH" else "ENGLISH", isEnglish).apply {
+            setOnClickListener {
+                isEnglish = true
+                getSharedPreferences("save", MODE_PRIVATE).edit().putBoolean("isEnglish", true).apply()
+                recreate()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(4) })
+        body.addView(makeButton(if (isEnglish) "РУССКИЙ" else "✓ РУССКИЙ", !isEnglish).apply {
+            setOnClickListener {
+                isEnglish = false
+                getSharedPreferences("save", MODE_PRIVATE).edit().putBoolean("isEnglish", false).apply()
+                recreate()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(7) })
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "ACCOUNT & CLOUD" else "АККАУНТ И ОБЛАКО"
+            textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(22), 0, dp(8))
+        })
+        body.addView(makeButton(if (isEnglish) "CONNECT GOOGLE ACCOUNT · COMING LATER" else "ПОДКЛЮЧИТЬ GOOGLE-АККАУНТ · ПОЗЖЕ", false).apply {
+            isEnabled = false; alpha = .5f
+        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(4) })
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "Google Play Games sign-in will be added in a future update. No account is connected yet." else "Вход через Google Play Games появится в одном из следующих обновлений. Сейчас аккаунт не подключён."
+            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); setPadding(dp(4), dp(6), dp(4), dp(8))
+        })
+        body.addView(makeButton(if (isEnglish) "CLOUD SAVE · COMING LATER" else "ОБЛАЧНОЕ СОХРАНЕНИЕ · ПОЗЖЕ", false).apply {
+            isEnabled = false; alpha = .5f
+        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(4) })
+        body.addView(makeButton(if (isEnglish) "BACK TO FORGE" else "ВЕРНУТЬСЯ В КУЗНЮ", true).apply {
+            setOnClickListener { showForgeScreen() }
+        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(22) })
+        showPage(body, 0)
+    }
+
+
     private fun makeButton(label: String, primary: Boolean): Button = Button(this).apply {
-        text = label; textSize = 12f; isAllCaps = false; setTextColor(Color.WHITE)
+        text = translateText(label); textSize = 12f; isAllCaps = false; setTextColor(Color.WHITE)
         background = GradientDrawable(
             if (primary) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM,
             if (primary) intArrayOf(Color.rgb(89, 66, 225), Color.rgb(23, 147, 220))
@@ -340,7 +455,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(9, 12, 29))
         }
         body.addView(TextView(this).apply {
-            text = title
+            text = translateText(title)
             textSize = 23f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
@@ -348,7 +463,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(10), 0, dp(8))
         })
         body.addView(TextView(this).apply {
-            text = subtitle
+            text = translateText(subtitle)
             textSize = 12f
             setTextColor(Color.rgb(165, 184, 224))
             gravity = Gravity.CENTER
@@ -400,6 +515,7 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(body)
         }
+        translateTree(body)
         setContentView(screenWithDock(scroll, selectedTab))
     }
 
