@@ -823,87 +823,177 @@ class MainActivity : Activity() {
     }
 
     private fun showArsenal() {
-        val body = page("КУЗНИЦА МАСТЕРСТВА", "Сначала осмотри меч и будущую форму. Покупка происходит только по отдельной кнопке.")
+        val body = page(
+            if (isEnglish) "WEAPON WORKSHOP" else "ОРУЖЕЙНАЯ МАСТЕРСКАЯ",
+            if (isEnglish) "Start with rough iron. Improve the blade step by step; legendary forms come much later."
+            else "Начинай с грубого железа. Улучшай клинок постепенно — легендарные формы появятся только на высоких уровнях."
+        )
         body.addView(TextView(this).apply {
-            text = "ОЧКИ РЕИНКАРНАЦИИ: $reincarnationPoints    ·    ПОСТОЯННЫЙ БОНУС: ×${"%.2f".format(reincarnationMultiplier)}"
-            textSize = 13f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
-            setPadding(0, dp(5), 0, dp(10))
+            text = (if (isEnglish) "REBIRTH POINTS  " else "ОЧКИ РЕИНКАРНАЦИИ  ") +
+                reincarnationPoints + "     ·     ×" + "%.2f".format(reincarnationMultiplier)
+            textSize = 12f
+            setTextColor(Color.rgb(118, 207, 255))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, dp(7))
         })
-        val preview = Sword3DView(this) { selectedSwordTier }
-        arsenalPreviewView = preview
-        localSwordAi?.let { preview.setAiModel(it) }
-        preview.setDesignParameters(swordEnhancements[selectedSwordTier], previewSeed)
-        body.addView(preview, LinearLayout.LayoutParams(-1, dp(245)))
-        val status = TextView(this).apply {
-            text = "МЕЧ УРОВНЯ $selectedSwordTier · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier]}"
-            textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "CHOOSE A WEAPON TIER" else "ВЫБЕРИ УРОВЕНЬ ОРУЖИЯ"
+            textSize = 12f
+            setTextColor(Color.rgb(190, 204, 230))
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(2), dp(5), 0, dp(5))
+        })
+        val tierScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
         }
-        body.addView(status)
-        val details = TextView(this).apply {
-            text = "ТЕКУЩИЕ ХАРАКТЕРИСТИКИ\n${swordMasteryPreviewText(selectedSwordTier).substringBefore("\\n")}\nВнешний вид: вариант №${previewSeed % 1000}."
-            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); gravity = Gravity.CENTER
-            setPadding(dp(6), dp(4), dp(6), dp(10))
-        }
-        body.addView(details)
-        body.addView(makeButton("ПОКАЗАТЬ ТЕКУЩИЙ МЕЧ", false).apply {
-            setOnClickListener {
-                previewUpgrade = false
-                preview.setDesignParameters(swordEnhancements[selectedSwordTier], previewSeed)
-                status.text = "ТЕКУЩИЙ МЕЧ УРОВНЯ $selectedSwordTier · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier]}"
-                details.text = "ТЕКУЩИЕ ХАРАКТЕРИСТИКИ\n${swordMasteryStats(selectedSwordTier).let { "Доход: ${"%.2f".format(it.first)} зол./с · Урон: ${"%.1f".format(it.second)} за удар" }}\nОчки реинкарнации не тратятся."
-            }
-        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(4) })
-        body.addView(makeButton("ПРЕДПРОСМОТР УЛУЧШЕНИЯ", true).apply {
-            setOnClickListener {
-                previewUpgrade = true
-                preview.setDesignParameters(swordEnhancements[selectedSwordTier] + 1, previewSeed)
-                status.text = "ПРЕДПРОСМОТР · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier] + 1}"
-                details.text = "ПОСЛЕ УЛУЧШЕНИЯ\n${swordMasteryPreviewText(selectedSwordTier)}\nТак будет выглядеть меч после покупки. Очки пока не списываются."
-            }
-        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(7) })
-        body.addView(makeButton("СГЕНЕРИРОВАТЬ ДРУГОЙ ВАРИАНТ", false).apply {
-            setOnClickListener {
-                previewSeed += 7919
-                preview.setDesignParameters(swordEnhancements[selectedSwordTier] + if (previewUpgrade) 1 else 0, previewSeed)
-                details.text = (if (previewUpgrade) "ПОСЛЕ УЛУЧШЕНИЯ\n" + swordMasteryPreviewText(selectedSwordTier) else "ТЕКУЩИЕ ХАРАКТЕРИСТИКИ\n" + swordMasteryStats(selectedSwordTier).let { "Доход: ${"%.2f".format(it.first)} зол./с · Урон: ${"%.1f".format(it.second)} за удар" }) + "\nНовый вариант создан локальным ИИ. Просмотр не расходует очки."
-            }
-        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(7) })
-        val cost = swordEnhancements[selectedSwordTier] + 1
-        body.addView(makeButton("УЛУЧШИТЬ МЕЧ · $cost ОР", true).apply {
-            isEnabled = reincarnationPoints >= cost
-            alpha = if (isEnabled) 1f else .45f
-            setOnClickListener {
-                if (reincarnationPoints >= cost) {
-                    reincarnationPoints -= cost
-                    swordEnhancements[selectedSwordTier]++
+        val tierRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (tier in 1..highestLevel().coerceIn(1, 30)) {
+            val button = makeButton(
+                (if (isEnglish) "TIER " else "УР. ") + tier,
+                tier == selectedSwordTier
+            ).apply {
+                textSize = 10f
+                setOnClickListener {
+                    selectedSwordTier = tier
                     previewUpgrade = false
-                    saveGame()
-                    Toast.makeText(this@MainActivity, "МЕЧ УЛУЧШЕН · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier]}", Toast.LENGTH_SHORT).show()
+                    previewSeed = 104729 + tier * 7919
                     showArsenal()
                 }
             }
-        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(12) })
-        body.addView(TextView(this).apply {
-            text = "УЛУЧШЕНИЕ: +6% к доходу и +9% к урону за каждый ранг мастерства, а также более сложная форма и дополнительные детали в 3D-модели."
-            textSize = 12f; setTextColor(Color.rgb(173, 194, 232)); gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(12))
+            tierRow.addView(button, LinearLayout.LayoutParams(dp(76), dp(38)).apply {
+                marginEnd = dp(6)
+            })
+        }
+        tierScroll.addView(tierRow)
+        body.addView(tierScroll, LinearLayout.LayoutParams(-1, dp(42)))
+
+        val preview = Sword3DView(this) { selectedSwordTier }
+        arsenalPreviewView = preview
+        localSwordAi?.let { preview.setAiModel(it) }
+        val currentRank = swordEnhancements[selectedSwordTier]
+        preview.setDesignParameters(currentRank + if (previewUpgrade) 1 else 0, previewSeed)
+        val previewFrame = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(20, 31, 55), Color.rgb(10, 15, 31))
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(49, 68, 96))
+            }
+        }
+        val stage = when (selectedSwordTier) {
+            in 1..3 -> if (isEnglish) "ROUGH / UNFINISHED IRON" else "ГРУБОЕ · НЕОБРАБОТАННОЕ ЖЕЛЕЗО"
+            in 4..7 -> if (isEnglish) "BASIC FORGED STEEL" else "ПРОСТАЯ КОВКА · СТАЛЬ"
+            in 8..14 -> if (isEnglish) "CRAFTED WEAPON" else "КАЧЕСТВЕННАЯ РАБОТА КУЗНЕЦА"
+            in 15..20 -> if (isEnglish) "MASTERWORK" else "МАСТЕРСКАЯ РАБОТА"
+            else -> if (isEnglish) "LEGENDARY / FANTASY" else "ЛЕГЕНДАРНОЕ · ФАНТАСТИЧЕСКОЕ ОРУЖИЕ"
+        }
+        val stageLabel = TextView(this).apply {
+            text = stage
+            textSize = 10f
+            setTextColor(Color.rgb(190, 204, 230))
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(2), 0, dp(2))
+        }
+        previewFrame.addView(stageLabel)
+        previewFrame.addView(preview, LinearLayout.LayoutParams(-1, dp(208)))
+        body.addView(previewFrame, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(6)
         })
-        body.addView(TextView(this).apply {
-            text = "ВЫБРАТЬ УРОВЕНЬ МЕЧА"
-            textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(5))
+
+        val statsText = TextView(this).apply {
+            text = (if (isEnglish) "TIER " else "УРОВЕНЬ ") + selectedSwordTier +
+                "  ·  " + (if (isEnglish) "MASTERY " else "МАСТЕРСТВО ") + currentRank +
+                "\n" + swordMasteryPreviewText(selectedSwordTier)
+            textSize = 12f
+            setTextColor(Color.rgb(210, 220, 239))
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(dp(8), dp(9), dp(8), dp(7))
+        }
+        body.addView(statsText)
+
+        val previewButton = makeButton(
+            if (isEnglish) "PREVIEW NEXT FORGE" else "ПОСМОТРЕТЬ ПОСЛЕ КОВКИ", false
+        ).apply {
+            setOnClickListener {
+                previewUpgrade = !previewUpgrade
+                val shownRank = currentRank + if (previewUpgrade) 1 else 0
+                preview.setDesignParameters(shownRank, previewSeed)
+                stageLabel.text = if (previewUpgrade) {
+                    if (isEnglish) "NEXT FORGE RESULT · NOT PURCHASED" else "РЕЗУЛЬТАТ СЛЕДУЮЩЕЙ КОВКИ · НЕ КУПЛЕНО"
+                } else stage
+                statsText.text = if (previewUpgrade) {
+                    (if (isEnglish) "AFTER UPGRADE · MASTERY " else "ПОСЛЕ УЛУЧШЕНИЯ · МАСТЕРСТВО ") +
+                        shownRank + "\n" + swordMasteryPreviewText(selectedSwordTier)
+                } else {
+                    (if (isEnglish) "TIER " else "УРОВЕНЬ ") + selectedSwordTier +
+                        "  ·  " + (if (isEnglish) "MASTERY " else "МАСТЕРСТВО ") + currentRank +
+                        "\n" + swordMasteryPreviewText(selectedSwordTier)
+                }
+                text = if (previewUpgrade) {
+                    if (isEnglish) "SHOW CURRENT DESIGN" else "ПОКАЗАТЬ ТЕКУЩИЙ КЛИНОК"
+                } else {
+                    if (isEnglish) "PREVIEW NEXT FORGE" else "ПОСМОТРЕТЬ ПОСЛЕ КОВКИ"
+                }
+            }
+        }
+        body.addView(previewButton, LinearLayout.LayoutParams(-1, dp(46)).apply {
+            topMargin = dp(4)
         })
-        for (tier in 1..highestLevel().coerceAtMost(30)) {
-            val button = makeButton("МЕЧ УРОВНЯ $tier · МАСТЕРСТВО ${swordEnhancements[tier]}", tier == selectedSwordTier)
-            button.setOnClickListener {
-                selectedSwordTier = tier
+
+        body.addView(makeButton(
+            if (isEnglish) "GENERATE ANOTHER SHAPE" else "ДРУГОЙ ЭСКИЗ КЛИНКА", false
+        ).apply {
+            setOnClickListener {
+                previewSeed += 7919
+                preview.setDesignParameters(currentRank + if (previewUpgrade) 1 else 0, previewSeed)
+                Toast.makeText(this@MainActivity,
+                    if (isEnglish) "New design generated locally." else "Создан новый вариант клинка.",
+                    Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
+
+        val cost = currentRank + 1
+        body.addView(makeButton(
+            (if (isEnglish) "FORGE UPGRADE · " else "УЛУЧШИТЬ В КУЗНИЦЕ · ") +
+                cost + (if (isEnglish) " RP" else " ОР"), true
+        ).apply {
+            isEnabled = reincarnationPoints >= cost
+            alpha = if (isEnabled) 1f else .45f
+            setOnClickListener {
+                if (reincarnationPoints < cost) {
+                    Toast.makeText(this@MainActivity,
+                        if (isEnglish) "Not enough rebirth points." else "Недостаточно очков реинкарнации.",
+                        Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                reincarnationPoints -= cost
+                swordEnhancements[selectedSwordTier]++
                 previewUpgrade = false
-                previewSeed = 104729 + tier * 7919
+                saveGame()
+                Toast.makeText(this@MainActivity,
+                    if (isEnglish) "FORGED · MASTERY " + swordEnhancements[selectedSwordTier]
+                    else "КОВКА ЗАВЕРШЕНА · МАСТЕРСТВО " + swordEnhancements[selectedSwordTier],
+                    Toast.LENGTH_SHORT).show()
                 showArsenal()
             }
-            body.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
-        }
+        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
+
+        body.addView(TextView(this).apply {
+            text = if (isEnglish)
+                "VISUAL PROGRESSION\nTiers 1–3: rough iron. 4–7: simple forged steel. 8–14: crafted blades. 15–20: masterwork. 21+: fantasy relics.\n\nEach forge rank improves income and damage. Preview never spends points."
+            else
+                "ЭТАПЫ ВНЕШНЕГО ВИДА\n1–3: грубое железо. 4–7: простая сталь. 8–14: качественные клинки. 15–20: мастерская работа. 21+: фантастические реликвии.\n\nКаждый ранг ковки усиливает доход и урон. Предпросмотр не тратит очки."
+            textSize = 11f
+            setTextColor(Color.rgb(147, 168, 205))
+            setPadding(dp(8), dp(10), dp(8), dp(12))
+            gravity = Gravity.CENTER
+        })
         showPage(body, 2)
     }
 
