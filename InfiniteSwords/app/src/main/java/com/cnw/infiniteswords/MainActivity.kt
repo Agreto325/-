@@ -823,6 +823,9 @@ class MainActivity : Activity() {
     }
 
     private fun showArsenal() {
+        arsenalPreviewView?.onPause()
+        arsenalPreviewView = null
+        clearPageViewReferences()
         val body = page(
             if (isEnglish) "WEAPON WORKSHOP" else "ОРУЖЕЙНАЯ МАСТЕРСКАЯ",
             if (isEnglish) "Start with rough iron. Improve the blade step by step; legendary forms come much later."
@@ -873,6 +876,7 @@ class MainActivity : Activity() {
         localSwordAi?.let { preview.setAiModel(it) }
         val currentRank = swordEnhancements[selectedSwordTier]
         preview.setDesignParameters(currentRank + if (previewUpgrade) 1 else 0, previewSeed)
+        val visualStage = (selectedSwordTier + currentRank / 3).coerceIn(1, 30)
         val previewFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(7), dp(8), dp(7))
@@ -884,7 +888,7 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.rgb(49, 68, 96))
             }
         }
-        val stage = when (selectedSwordTier) {
+        val stage = when (visualStage) {
             in 1..3 -> if (isEnglish) "ROUGH / UNFINISHED IRON" else "ГРУБОЕ · НЕОБРАБОТАННОЕ ЖЕЛЕЗО"
             in 4..7 -> if (isEnglish) "BASIC FORGED STEEL" else "ПРОСТАЯ КОВКА · СТАЛЬ"
             in 8..14 -> if (isEnglish) "CRAFTED WEAPON" else "КАЧЕСТВЕННАЯ РАБОТА КУЗНЕЦА"
