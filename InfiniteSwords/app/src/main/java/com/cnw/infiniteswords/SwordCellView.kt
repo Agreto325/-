@@ -31,6 +31,7 @@ class SwordCellView(
     private var downY = 0f
     private var dragging = false
     private var dropTarget = false
+    private var animationEnabled = true
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     init {
@@ -65,6 +66,11 @@ class SwordCellView(
                 else -> true
             }
         }
+    }
+
+    fun setAnimationEnabled(enabled: Boolean) {
+        animationEnabled = enabled
+        if (enabled && tier > 0) postInvalidateOnAnimation()
     }
 
     fun setSword(level: Int, isSelected: Boolean, mastery: Int = 0, seed: Int = 0) {
@@ -187,7 +193,7 @@ class SwordCellView(
             paint.textSize = (w*.19f).coerceAtLeast(8f)
             paint.color = Color.WHITE
             canvas.drawText("У$tier",cx,h*.96f,paint)
-            postInvalidateOnAnimation()
+            if (animationEnabled) postInvalidateOnAnimation()
         } else {
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = w*.28f

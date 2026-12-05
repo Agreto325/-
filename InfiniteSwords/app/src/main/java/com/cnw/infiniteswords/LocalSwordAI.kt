@@ -52,18 +52,28 @@ class LocalSwordAI private constructor(
         fun fromJson(json: String): LocalSwordAI {
             val root = JSONObject(json)
             require(root.getInt("version") == 1)
-            fun matrix(name: String): Array<FloatArray> {
+            fun matrix(name: String, expectedRows: Int, expectedColumns: Int): Array<FloatArray> {
                 val rows = root.getJSONArray(name)
+                require(rows.length() == expectedRows) { "Invalid $name row count" }
                 return Array(rows.length()) { i ->
                     val row = rows.getJSONArray(i)
-                    FloatArray(row.length()) { j -> row.getDouble(j).toFloat() }
+                    require(row.length() == expectedColumns) { "Invalid $name column count" }
+                    FloatArray(row.length()) { j -> row.getDouble(j).toFloat().also { value ->
+                        require(value.isFinite()) { "Non-finite value in $name" }
+                    } }
                 }
             }
-            fun vector(name: String): FloatArray {
-                val a = root.getJSONArray(name)
-                return FloatArray(a.length()) { i -> a.getDouble(i).toFloat() }
+            fun vector(name: String, expectedSize: Int): FloatArray {
+                val values = root.getJSONArray(name)
+                require(values.length() == expectedSize) { "Invalid $name size" }
+                return FloatArray(values.length()) { i -> values.getDouble(i).toFloat().also { value ->
+                    require(value.isFinite()) { "Non-finite value in $name" }
+                } }
             }
-            return LocalSwordAI(matrix("w1"), vector("b1"), matrix("w2"), vector("b2"))
+            return LocalSwordAI(
+                matrix("w1", 4, 10), vector("b1", 10),
+                matrix("w2", 10, 12), vector("b2", 12)
+            )
         }
     }
 }

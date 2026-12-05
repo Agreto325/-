@@ -17,6 +17,7 @@ class BossView(context: Context) : View(context) {
     private var hitFlash = 0f
     private var attackMotion = 0f
     private var attackDirection = 1f
+    private var animationPaused = false
     private val animator = object : Runnable {
         override fun run() {
             frame++
@@ -28,6 +29,22 @@ class BossView(context: Context) : View(context) {
     }
 
     init { setLayerType(View.LAYER_TYPE_SOFTWARE, null); post(animator) }
+
+    fun pauseAnimation() {
+        animationPaused = true
+        removeCallbacks(animator)
+    }
+
+    fun resumeAnimation() {
+        if (!animationPaused) return
+        animationPaused = false
+        if (isAttachedToWindow) post(animator)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!animationPaused) post(animator)
+    }
 
     fun setBoss(stage: Int) { archetype = ((stage % 5) + 5) % 5; invalidate() }
     fun playHit() { hitFlash = 1f; invalidate() }

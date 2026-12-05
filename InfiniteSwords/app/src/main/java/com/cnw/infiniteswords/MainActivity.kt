@@ -2,6 +2,7 @@ package com.cnw.infiniteswords
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Color
@@ -9,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.widget.*
 import java.io.File
 import java.net.HttpURLConnection
@@ -52,6 +54,21 @@ class MainActivity : Activity() {
     private var previewUpgrade = false
     private var previewSeed = 104729
     private var lastTick = System.currentTimeMillis()
+    private var lastSaveTimestamp = System.currentTimeMillis()
+    @Volatile private var isActivityDestroyed = false
+    private var activeTab = 0
+    private var bossView: BossView? = null
+    private var heroPagePortrait: HeroView? = null
+    private var heroPageStatsView: TextView? = null
+    private var heroPageXpTextView: TextView? = null
+    private var heroPageXpBar: ProgressBar? = null
+    private var heroPageManaTextView: TextView? = null
+    private var heroPageManaBar: ProgressBar? = null
+    private var bossPageStatusView: TextView? = null
+    private var bossPageHpBar: ProgressBar? = null
+    private var bossPageStrikeButton: Button? = null
+    private var bossPageShieldButton: Button? = null
+    private var bossPageHealButton: Button? = null
     private var spawnElapsed = 0L
     private var localSwordAi: LocalSwordAI? = null
     private var arsenalPreviewView: Sword3DView? = null
@@ -84,7 +101,7 @@ class MainActivity : Activity() {
                 spawnElapsed %= interval
             }
             refreshUi()
-            saveGame()
+            if (now - lastSaveTimestamp >= 5000L) saveGame()
             handler.postDelayed(this, 1000)
         }
     }
@@ -96,13 +113,17 @@ class MainActivity : Activity() {
     private fun bossFor(index: Int): Boss {
         val stage = index.coerceAtLeast(0)
         val hp = (120.0 * 2.0.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
-        val armor = (3.0 + stage * 2.0 + stage * stage * 0.25).coerceAtMost(1_000_000.0).roundToInt()
+        val safeStage = stage.toDouble()
+        val armor = (3.0 + safeStage * 2.0 + safeStage * safeStage * 0.25).coerceAtMost(1_000_000.0).roundToInt()
         val reward = (100.0 * 1.9.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
         return Boss(bossNames[stage % bossNames.size], hp, armor, reward)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isActivityDestroyed = false
+        val screenWidth = resources.configuration.screenWidthDp
+        val screenHeight = resources.configuration.screenHeightDp
         loadGame()
         window.statusBarColor = Color.rgb(9, 12, 29)
         window.navigationBarColor = Color.rgb(9, 12, 29)
@@ -170,9 +191,12 @@ class MainActivity : Activity() {
             rowCount = 5; columnCount = 5; alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
         }
-        val screenWidth = resources.configuration.screenWidthDp
-        val screenHeight = resources.configuration.screenHeightDp
-        val cellSize = ((screenWidth - 44) / 5 - 4).coerceIn(42, 82)
+        val horizontalPadding = if (screenWidth < 360) 8 else 12
+        val widthBudget = screenWidth - horizontalPadding * 2 - 20
+        val widthCell = widthBudget / 5 - 4
+        val heightBudget = (screenHeight - 390).coerceAtLeast(220)
+        val heightCell = heightBudget / 5 - 4
+        val cellSize = min(widthCell, heightCell).coerceIn(40, 72)
         boardCells = Array(25) { index ->
             SwordCellView(this, { onCellTap(index) }, { source -> onCellDrop(source, index) }).also { cell ->
                 cell.id = index
@@ -458,6 +482,9 @@ class MainActivity : Activity() {
                 animateCell(destination)
                 Toast.makeText(this, "МЕЧ ПЕРЕМЕЩЁН", Toast.LENGTH_SHORT).show()
             }
+            targetTier == movingTier && movingTier >= 30 -> {
+                Toast.makeText(this, if (isEnglish) "Tier 30 is the current maximum." else "Достигнут максимальный уровень меча: 30.", Toast.LENGTH_SHORT).show()
+            }
             targetTier == movingTier -> {
                 board[destination] = movingTier + 1
                 board[source] = 0
@@ -507,8 +534,51 @@ class MainActivity : Activity() {
             val cell = boardCells[i]
             cell.setSword(tier, i == selected, if (tier > 0) swordEnhancements[tier.coerceAtMost(30)] else 0, i * 7919 + tier * 104729)
         }
+        refreshHeroPageUi()
+        refreshBossPageUi()
     }
 
+    private fun refreshHeroPageUi() {
+        heroPagePortrait?.setHealth(heroHp.toFloat() / heroMaxHp())
+        heroPageStatsView?.text = (if (isEnglish) "LEVEL " else "УРОВЕНЬ ") + heroLevel +
+            "     " + heroHp + " / " + heroMaxHp() + (if (isEnglish) " HP" else " ОЗ")
+        heroPageXpTextView?.text = (if (isEnglish) "HERO XP  " else "ОПЫТ ГЕРОЯ  ") + heroXp + " / " + xpForNextLevel()
+        heroPageXpBar?.max = xpForNextLevel()
+        heroPageXpBar?.progress = heroXp
+        heroPageManaTextView?.text = (if (isEnglish) "MANA" else "МАНА") + " · " + mana.toInt() + " / " + maxMana().toInt()
+        heroPageManaBar?.max = maxMana().toInt().coerceAtLeast(1)
+        heroPageManaBar?.progress = mana.toInt()
+    }
+
+    private fun refreshBossPageUi() {
+        if (activeTab != 4) return
+        val boss = bossFor(bossWins)
+        bossPageHpBar?.max = boss.hp
+        bossPageHpBar?.progress = bossHpLeft.coerceIn(0, boss.hp)
+        bossPageStatusView?.text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
+            " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
+            "\\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
+            " · " + (if (isEnglish) "STRIKE " else "УРОН ") + (totalDamage() - boss.armor).coerceAtLeast(1) +
+            " · " + (if (isEnglish) "SKILLS " else "НАВЫКИ ") + heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
+        bossPageStrikeButton?.let {
+            it.isEnabled = heroSkillStrike > 0 && strikeCooldown == 0 && mana >= strikeManaCost()
+            it.alpha = if (it.isEnabled) 1f else .42f
+            it.text = (if (isEnglish) "✦ ARCANE STRIKE · 25 MANA" else "✦ ТАЙНЫЙ УДАР · 25 МАНЫ") +
+                if (strikeCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + strikeCooldown else ""
+        }
+        bossPageShieldButton?.let {
+            it.isEnabled = heroSkillShield > 0 && shieldCooldown == 0 && mana >= shieldManaCost()
+            it.alpha = if (it.isEnabled) 1f else .42f
+            it.text = (if (isEnglish) "◈ GUARDIAN AEGIS · 20 MANA" else "◈ ЭГИДА ХРАНИТЕЛЯ · 20 МАНЫ") +
+                if (shieldCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + shieldCooldown else ""
+        }
+        bossPageHealButton?.let {
+            it.isEnabled = heroSkillHeal > 0 && healCooldown == 0 && mana >= healManaCost()
+            it.alpha = if (it.isEnabled) 1f else .42f
+            it.text = (if (isEnglish) "♥ VITAL SURGE · 30 MANA" else "♥ ВСПЛЕСК ЖИЗНИ · 30 МАНЫ") +
+                if (healCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + healCooldown else ""
+        }
+    }
 
     private fun page(title: String, subtitle: String): LinearLayout {
         val body = LinearLayout(this).apply {
@@ -535,15 +605,30 @@ class MainActivity : Activity() {
     }
 
     private fun screenWithDock(content: View, selectedTab: Int): LinearLayout {
+        val dockHeight = when {
+            resources.configuration.screenHeightDp < 650 -> 64
+            resources.configuration.screenHeightDp < 720 -> 72
+            else -> 82
+        }
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 11, 25))
+            setOnApplyWindowInsetsListener { view, insets ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                    view.setPadding(0, bars.top, 0, bars.bottom)
+                } else {
+                    @Suppress("DEPRECATION")
+                    view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+                }
+                insets
+            }
         }
         shell.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(5), dp(5), dp(5), dp(7))
+            setPadding(dp(4), dp(3), dp(4), dp(3))
             setBackgroundColor(Color.rgb(12, 19, 38))
         }
         val labels = if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES", "SETTINGS") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ", "НАСТРОЙКИ")
@@ -557,21 +642,40 @@ class MainActivity : Activity() {
                     4 -> showBoss()
                     else -> showSettings()
                 }
-            }, LinearLayout.LayoutParams(0, dp(70), 1f).apply {
+            }, LinearLayout.LayoutParams(0, dp(dockHeight - 10), 1f).apply {
                 setMargins(dp(2), 0, dp(2), 0)
             })
         }
-        shell.addView(dock, LinearLayout.LayoutParams(-1, dp(82)))
+        shell.addView(dock, LinearLayout.LayoutParams(-1, dp(dockHeight)))
         return shell
     }
 
     private fun showForgeScreen() {
         if (!::forgeScreen.isInitialized) return
+        activeTab = 0
+        clearPageViewReferences()
         setContentView(forgeScreen)
         refreshUi()
     }
 
+    private fun clearPageViewReferences() {
+        heroPagePortrait = null
+        heroPageStatsView = null
+        heroPageXpTextView = null
+        heroPageXpBar = null
+        heroPageManaTextView = null
+        heroPageManaBar = null
+        bossPageStatusView = null
+        bossPageHpBar = null
+        bossPageStrikeButton = null
+        bossPageShieldButton = null
+        bossPageHealButton = null
+        bossView = null
+    }
+
     private fun showPage(body: LinearLayout, selectedTab: Int = 0) {
+        activeTab = selectedTab
+        clearPageViewReferences()
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             addView(body)
@@ -673,8 +777,8 @@ class MainActivity : Activity() {
             card.addView(details, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
             val button = makeButton(if (capped) "MAX" else "$cost ЗОЛ.", index == 1).apply {
                 textSize = 10f
-                isEnabled = !capped && coins >= cost
-                alpha = if (isEnabled) 1f else .45f
+                isEnabled = !capped
+                alpha = if (capped) .45f else 1f
                 setOnClickListener { buyUpgrade(index); showUpgrades() }
             }
             card.addView(button, LinearLayout.LayoutParams(dp(104), dp(43)))
@@ -823,8 +927,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, "СНАЧАЛА ПОБЕДИ БОССА ИЛИ ДОСТИГНИ 6-ГО УРОВНЯ МЕЧА", Toast.LENGTH_LONG).show()
             return
         }
-        reincarnationPoints += earned
-        reincarnationMultiplier += earned * 0.05
+        reincarnationPoints = (reincarnationPoints.toLong() + earned).coerceAtMost(1_000_000_000L).toInt()
+        reincarnationMultiplier = (reincarnationMultiplier + earned * 0.05).coerceAtMost(1_000_000_000.0)
         board.fill(0)
         board[12] = 1
         board[13] = 1
@@ -878,26 +982,32 @@ class MainActivity : Activity() {
     private fun showHero() {
         val body = page("ГЕРОЙ", "Твой воин становится сильнее после каждой победы над боссом.")
         val portrait = HeroView(this)
+        heroPagePortrait = portrait
         portrait.setHealth(heroHp.toFloat() / heroMaxHp())
-        body.addView(portrait, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.25f).toInt().coerceIn(145, 210))))
-        body.addView(TextView(this).apply {
+        body.addView(portrait, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.25f).toInt().coerceIn(125, 210))))
+        val heroPageStats = TextView(this).apply {
             text = "УРОВЕНЬ " + heroLevel + "     " + heroHp + " / " + heroMaxHp() + " ОЗ"
             textSize = 18f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(5))
-        })
+        }
+        heroPageStatsView = heroPageStats
+        body.addView(heroPageStats)
         val xp = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = xpForNextLevel()
             progress = heroXp
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91,174,255))
         }
-        body.addView(TextView(this).apply {
+        heroPageXpBar = xp
+        val xpText = TextView(this).apply {
             text = "ОПЫТ ГЕРОЯ  " + heroXp + " / " + xpForNextLevel()
             textSize = 12f
             setTextColor(Color.rgb(165,184,224))
             gravity = Gravity.CENTER
-        })
+        }
+        heroPageXpTextView = xpText
+        body.addView(xpText)
         body.addView(xp, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(6) })
         body.addView(TextView(this).apply {
             text = "РЕИНКАРНАЦИЯ  ·  ОБЩИЙ БОНУС ×${"%.2f".format(reincarnationMultiplier)}\nНАКОПЛЕНО  $reincarnationPoints ОР  ·  ЗА СБРОС +${reincarnationReward()} ОР"
@@ -908,15 +1018,18 @@ class MainActivity : Activity() {
             setOnClickListener { showReincarnationConfirm() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(6) })
 
-        body.addView(TextView(this).apply {
+        val manaText = TextView(this).apply {
             text = (if (isEnglish) "MANA" else "МАНА") + " · " + mana.toInt() + " / " + maxMana().toInt()
             textSize = 17f; setTextColor(Color.rgb(118,207,255)); typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(5))
-        })
+        }
+        heroPageManaTextView = manaText
+        body.addView(manaText)
         val manaBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = maxMana().toInt().coerceAtLeast(1); progress = mana.toInt()
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(78,180,255))
         }
+        heroPageManaBar = manaBar
         body.addView(manaBar, LinearLayout.LayoutParams(-1, dp(10)))
         body.addView(TextView(this).apply {
             text = (if (isEnglish) "Regeneration: " else "Восстановление: ") +
@@ -1007,6 +1120,7 @@ class MainActivity : Activity() {
             if (bossAnimHitNext) playHit()
             if (bossAnimAttackNext) playAttack()
         }
+        bossView = bossArt
         bossAnimHitNext = false
         bossAnimAttackNext = false
         body.addView(bossArt, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.31f).toInt().coerceIn(180, 260))))
@@ -1020,6 +1134,7 @@ class MainActivity : Activity() {
             max = boss.hp; progress = bossHpLeft
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 91, 112))
         }
+        bossPageHpBar = hpBar
         body.addView(TextView(this).apply {
             text = bossHpLeft.toString() + " / " + boss.hp + (if (isEnglish) " HP" else " ОЗ") +
                 " · " + (if (isEnglish) "ARMOR " else "БРОНЯ ") + boss.armor +
@@ -1028,7 +1143,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, dp(6))
         })
         body.addView(hpBar, LinearLayout.LayoutParams(-1, dp(12)))
-        body.addView(TextView(this).apply {
+        val bossStatus = TextView(this).apply {
             text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
                 " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
                 "\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
@@ -1037,7 +1152,9 @@ class MainActivity : Activity() {
                 heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
             textSize = 13f; setTextColor(Color.rgb(173,194,232)); gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(8))
-        })
+        }
+        bossPageStatusView = bossStatus
+        body.addView(bossStatus)
         body.addView(makeButton(if (isEnglish) "⚔ QUICK STRIKE" else "⚔ БЫСТРЫЙ УДАР", true).apply {
             setOnClickListener {
                 resolveHeroAction(boss, bossArt, 1.0)
@@ -1056,8 +1173,9 @@ class MainActivity : Activity() {
                 showBoss()
             }
         }
+        bossPageStrikeButton = strikeButton
         body.addView(strikeButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
-        body.addView(makeButton(
+        val shieldButton = makeButton(
             (if (isEnglish) "◈ GUARDIAN AEGIS · 20 MANA" else "◈ ЭГИДА ХРАНИТЕЛЯ · 20 МАНЫ") +
                 (if (shieldCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + shieldCooldown else ""),
             false
@@ -1071,8 +1189,10 @@ class MainActivity : Activity() {
                 resolveHeroAction(boss, bossArt, 0.0)
                 showBoss()
             }
-        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
-        body.addView(makeButton(
+        }
+        bossPageShieldButton = shieldButton
+        body.addView(shieldButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        val healButton = makeButton(
             (if (isEnglish) "♥ VITAL SURGE · 30 MANA" else "♥ ВСПЛЕСК ЖИЗНИ · 30 МАНЫ") +
                 (if (healCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + healCooldown else ""),
             false
@@ -1087,7 +1207,9 @@ class MainActivity : Activity() {
                 resolveHeroAction(boss, bossArt, 0.0)
                 showBoss()
             }
-        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        }
+        bossPageHealButton = healButton
+        body.addView(healButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
         body.addView(TextView(this).apply {
             text = if (isEnglish)
                 "Unlock skills in Hero. Cooldowns are measured in turns. Victory grants gold and hero XP."
@@ -1148,22 +1270,40 @@ class MainActivity : Activity() {
             } catch (_: Exception) { modelFile.delete() }
         }
         aiStatus.text = if (isEnglish) "LOCAL AI · DOWNLOADING MODEL" else "ЛОКАЛЬНЫЙ ИИ · ПЕРВАЯ ЗАГРУЗКА МОДЕЛИ"
-        Thread {
+        Thread(name = "sword-ai-model-download") {
+            var connection: HttpURLConnection? = null
             try {
-                val connection = (URL("https://raw.githubusercontent.com/Agreto325/-/main/InfiniteSwords/ai/sword_design_model.json").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 12000; readTimeout = 12000; requestMethod = "GET"
-                }
+                connection = URL("https://raw.githubusercontent.com/Agreto325/-/main/InfiniteSwords/ai/sword_design_model.json")
+                    .openConnection() as HttpURLConnection
+                connection.connectTimeout = 12000
+                connection.readTimeout = 12000
+                connection.requestMethod = "GET"
+                connection.connect()
+                if (connection.responseCode !in 200..299) error("Model download failed: HTTP " + connection.responseCode)
                 val modelText = connection.inputStream.bufferedReader().use { it.readText() }
-                connection.disconnect()
+                require(modelText.toByteArray(Charsets.UTF_8).size <= 1_048_576) { "Model file is too large" }
                 val model = LocalSwordAI.fromJson(modelText)
-                modelFile.writeText(modelText)
+                val tempFile = File(filesDir, "sword_design_model_v1.json.tmp")
+                tempFile.writeText(modelText)
+                if (!tempFile.renameTo(modelFile)) {
+                    modelFile.writeText(modelText)
+                    tempFile.delete()
+                }
                 runOnUiThread {
-                    localSwordAi = model
-                    arsenalPreviewView?.setAiModel(model)
-                    aiStatus.text = if (isEnglish) "✦ LOCAL AI · READY OFFLINE" else "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН"
+                    if (!isActivityDestroyed) {
+                        localSwordAi = model
+                        arsenalPreviewView?.setAiModel(model)
+                        aiStatus.text = if (isEnglish) "✦ LOCAL AI · READY OFFLINE" else "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН"
+                    }
                 }
             } catch (_: Exception) {
-                runOnUiThread { aiStatus.text = if (isEnglish) "LOCAL AI · BUILT-IN GENERATOR" else "ЛОКАЛЬНЫЙ ИИ · ВСТРОЕННЫЙ ГЕНЕРАТОР" }
+                runOnUiThread {
+                    if (!isActivityDestroyed && ::aiStatus.isInitialized) {
+                        aiStatus.text = if (isEnglish) "LOCAL AI · BUILT-IN GENERATOR" else "ЛОКАЛЬНЫЙ ИИ · ВСТРОЕННЫЙ ГЕНЕРАТОР"
+                    }
+                }
+            } finally {
+                connection?.disconnect()
             }
         }.start()
     }
@@ -1201,8 +1341,8 @@ class MainActivity : Activity() {
             textSize = 12f; setTextColor(Color.rgb(174,193,229)); setPadding(0, dp(8), 0, dp(3))
         })
         body.addView(makeButton((if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + cost + (if (isEnglish) " GOLD" else " ЗОЛОТА"), false).apply {
-            isEnabled = coins >= cost
-            alpha = if (isEnabled) 1f else .45f
+            isEnabled = true
+            alpha = 1f
             setOnClickListener {
                 if (coins >= cost) {
                     coins -= cost.toDouble()
@@ -1212,6 +1352,8 @@ class MainActivity : Activity() {
                     } else manaRegenLevel++
                     saveGame()
                     showHero()
+                } else {
+                    Toast.makeText(this@MainActivity, if (isEnglish) "Not enough gold." else "Недостаточно золота.", Toast.LENGTH_SHORT).show()
                 }
             }
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(3) })
@@ -1226,6 +1368,7 @@ class MainActivity : Activity() {
     }
 
     private fun saveGame() {
+        lastSaveTimestamp = System.currentTimeMillis()
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
         prefs.edit()
             .putString("board", board.indices.filter { board[it] > 0 }.joinToString(",") { i -> "$i:${board[i]}" })
@@ -1253,37 +1396,43 @@ class MainActivity : Activity() {
             .apply()
     }
 
+    private fun applyOfflineManaRegen(now: Long = System.currentTimeMillis()) {
+        val offlineSeconds = ((now - lastManaTimestamp).coerceAtLeast(0L) / 1000.0).coerceAtMost(86400.0)
+        mana = (mana + manaRegenPerSecond() * offlineSeconds).coerceAtMost(maxMana())
+        lastManaTimestamp = now
+    }
+
     private fun loadGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
         isEnglish = prefs.getBoolean("isEnglish", false)
-        coins = prefs.getString("coinsExact", null)?.toDoubleOrNull() ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
-        shards = prefs.getInt("shards", 0)
-        reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceAtLeast(0)
-        reincarnationMultiplier = (prefs.getLong("reincarnationMultiplierMilli", 1000L) / 1000.0).coerceAtLeast(1.0)
-        incomeLevel = prefs.getInt("incomeLevel", 0)
-        damageLevel = prefs.getInt("damageLevel", 0)
-        speedLevel = prefs.getInt("speedLevel", 0)
-        bossWins = prefs.getInt("bossWins", 0)
+        val savedCoins = prefs.getString("coinsExact", null)?.toDoubleOrNull()
+            ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
+        coins = if (savedCoins.isFinite()) savedCoins.coerceAtLeast(0.0) else 40.0
+        shards = prefs.getInt("shards", 0).coerceAtLeast(0)
+        reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceIn(0, 1_000_000_000)
+        reincarnationMultiplier = (prefs.getLong("reincarnationMultiplierMilli", 1000L) / 1000.0).coerceIn(1.0, 1_000_000_000.0)
+        incomeLevel = prefs.getInt("incomeLevel", 0).coerceIn(0, 1_000_000)
+        damageLevel = prefs.getInt("damageLevel", 0).coerceIn(0, 1_000_000)
+        speedLevel = prefs.getInt("speedLevel", 0).coerceIn(0, 1_000_000)
+        bossWins = prefs.getInt("bossWins", 0).coerceIn(0, 100_000)
         bossHpLeft = if (prefs.getInt("bossHpStage", -1) == bossWins) prefs.getInt("bossHpLeft", -1) else -1
-        manaCapacityLevel = prefs.getInt("manaCapacityLevel", 0).coerceAtLeast(0)
-        manaRegenLevel = prefs.getInt("manaRegenLevel", 0).coerceAtLeast(0)
+        manaCapacityLevel = prefs.getInt("manaCapacityLevel", 0).coerceIn(0, 1_000_000)
+        manaRegenLevel = prefs.getInt("manaRegenLevel", 0).coerceIn(0, 1_000_000)
         mana = (prefs.getLong("manaMilli", 100000L) / 1000.0).coerceIn(0.0, maxMana())
         lastManaTimestamp = prefs.getLong("lastManaTimestamp", System.currentTimeMillis())
-        val offlineManaSeconds = ((System.currentTimeMillis() - lastManaTimestamp).coerceAtLeast(0L) / 1000.0).coerceAtMost(86400.0)
-        mana = (mana + manaRegenPerSecond() * offlineManaSeconds).coerceAtMost(maxMana())
-        lastManaTimestamp = System.currentTimeMillis()
-        heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0)
-        heroPowerLevel = prefs.getInt("heroPowerLevel", 0)
+        applyOfflineManaRegen()
+        heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0).coerceIn(0, 1_000_000)
+        heroPowerLevel = prefs.getInt("heroPowerLevel", 0).coerceIn(0, 1_000_000)
         heroSkillStrike = prefs.getInt("heroSkillStrike", 0).coerceAtLeast(0)
         heroSkillShield = prefs.getInt("heroSkillShield", 0).coerceAtLeast(0)
         heroSkillHeal = prefs.getInt("heroSkillHeal", 0).coerceAtLeast(0)
         prefs.getString("swordEnhancements", null)?.split(",")?.forEachIndexed { index, value ->
-            if (index in swordEnhancements.indices) swordEnhancements[index] = value.toIntOrNull()?.coerceAtLeast(0) ?: 0
+            if (index in swordEnhancements.indices) swordEnhancements[index] = value.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0
         }
-        heroLevel = prefs.getInt("heroLevel", 1).coerceAtLeast(1)
-        heroXp = prefs.getInt("heroXp", 0).coerceAtLeast(0)
+        heroLevel = prefs.getInt("heroLevel", 1).coerceIn(1, 1_000_000)
+        heroXp = prefs.getInt("heroXp", 0).coerceIn(0, 100_000_000)
         heroHp = prefs.getInt("heroHp", 100).coerceIn(0, heroMaxHp())
-        spawnElapsed = prefs.getLong("spawnElapsed", 0L)
+        spawnElapsed = prefs.getLong("spawnElapsed", 0L).coerceIn(0L, spawnIntervalMs())
         val saved = prefs.getString("board", null)
         if (saved == null) {
             board[12] = 1; board[13] = 1
@@ -1294,7 +1443,7 @@ class MainActivity : Activity() {
                 if (p.size != 2) null else {
                     val oldIndex = p[0].toIntOrNull()
                     val tier = p[1].toIntOrNull()
-                    if (oldIndex == null || tier == null || tier <= 0) null else oldIndex to tier
+                    if (oldIndex == null || tier == null || tier <= 0) null else oldIndex to tier.coerceAtMost(30)
                 }
             }
             if (previousSize == 7) {
@@ -1314,6 +1463,9 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(tick)
+        if (::boardCells.isInitialized) boardCells.forEach { it.setAnimationEnabled(false) }
+        bossView?.pauseAnimation()
+        arsenalPreviewView?.onPause()
         saveGame()
         super.onPause()
     }
@@ -1321,14 +1473,24 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::stats.isInitialized) {
-            lastTick = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            applyOfflineManaRegen(now)
+            lastTick = now
+            if (::boardCells.isInitialized) boardCells.forEach { it.setAnimationEnabled(true) }
+            bossView?.resumeAnimation()
+            arsenalPreviewView?.onResume()
+            refreshUi()
+            saveGame()
             handler.removeCallbacks(tick)
             handler.postDelayed(tick, 1000)
         }
     }
 
     override fun onDestroy() {
+        isActivityDestroyed = true
         handler.removeCallbacks(tick)
+        bossView?.pauseAnimation()
+        arsenalPreviewView?.onPause()
         super.onDestroy()
     }
 }
