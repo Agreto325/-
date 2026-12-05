@@ -425,13 +425,13 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::stats.isInitialized) return
-        stats.text = "◆ ${coins.toLong()} зол.  ·  +${"%.1f".format(passiveIncome())} зол./с   ✧ $shards оск.   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   ОР $reincarnationPoints"
-        heroStats.text = "ГЕРОЙ · УРОВЕНЬ $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
-        heroXpText.text = "ОПЫТ  $heroXp / ${xpForNextLevel()}  ·  СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
+        stats.text = if (isEnglish) "◆ ${coins.toLong()} gold · +${"%.1f".format(passiveIncome())} gold/s   ✧ $shards shards   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   RP $reincarnationPoints" else "◆ ${coins.toLong()} зол. · +${"%.1f".format(passiveIncome())} зол./с   ✧ $shards оск.   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   ОР $reincarnationPoints"
+        heroStats.text = if (isEnglish) "HERO · LEVEL $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УРОВЕНЬ $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
+        heroXpText.text = if (isEnglish) "XP $heroXp / ${xpForNextLevel()} · NEXT LEVEL: +10 HP / +2 DAMAGE" else "ОПЫТ $heroXp / ${xpForNextLevel()} · СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
         heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
         heroHpBar.max = heroMaxHp(); heroHpBar.progress = heroHp
         heroView.setHealth(heroHp.toFloat() / heroMaxHp())
-        info.text = "МАКС. УРОВЕНЬ ${highestLevel()}  ·  ПОЯВЛЕНИЕ: ${(highestLevel() - 5).coerceAtLeast(1)}  ·  МАГАЗИН ДО: ${shopMaxLevel()}  ·  СЛЕД. МЕЧ ЧЕРЕЗ ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)} с"
+        info.text = if (isEnglish) "MAX TIER ${highestLevel()} · SPAWN TIER: ${(highestLevel() - 5).coerceAtLeast(1)} · SHOP UP TO: ${shopMaxLevel()} · NEXT SWORD IN ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)} s" else "МАКС. УРОВЕНЬ ${highestLevel()} · ПОЯВЛЕНИЕ: ${(highestLevel() - 5).coerceAtLeast(1)} · МАГАЗИН ДО: ${shopMaxLevel()} · СЛЕД. МЕЧ ЧЕРЕЗ ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)} с"
         for (i in board.indices) {
             val tier = board[i]
             val cell = boardCells[i]
@@ -891,11 +891,11 @@ class MainActivity : Activity() {
                 localSwordAi = model
                 scene.setAiModel(model)
                 arsenalPreviewView?.setAiModel(model)
-                aiStatus.text = "✦ ЛОКАЛЬНЫЙ ИИ · РАБОТАЕТ ОФЛАЙН"
+                aiStatus.text = if (isEnglish) "✦ LOCAL AI · OFFLINE" else "✦ ЛОКАЛЬНЫЙ ИИ · РАБОТАЕТ ОФЛАЙН"
                 return
             } catch (_: Exception) { modelFile.delete() }
         }
-        aiStatus.text = "ЛОКАЛЬНЫЙ ИИ · ПЕРВАЯ ЗАГРУЗКА МОДЕЛИ"
+        aiStatus.text = if (isEnglish) "LOCAL AI · DOWNLOADING MODEL" else "ЛОКАЛЬНЫЙ ИИ · ПЕРВАЯ ЗАГРУЗКА МОДЕЛИ"
         Thread {
             try {
                 val connection = (URL("https://raw.githubusercontent.com/Agreto325/-/main/InfiniteSwords/ai/sword_design_model.json").openConnection() as HttpURLConnection).apply {
@@ -909,10 +909,10 @@ class MainActivity : Activity() {
                     localSwordAi = model
                     scene.setAiModel(model)
                     arsenalPreviewView?.setAiModel(model)
-                    aiStatus.text = "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН"
+                    aiStatus.text = if (isEnglish) "✦ LOCAL AI · READY OFFLINE" else "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН"
                 }
             } catch (_: Exception) {
-                runOnUiThread { aiStatus.text = "ЛОКАЛЬНЫЙ ИИ · ВСТРОЕННЫЙ ГЕНЕРАТОР" }
+                runOnUiThread { aiStatus.text = if (isEnglish) "LOCAL AI · BUILT-IN GENERATOR" else "ЛОКАЛЬНЫЙ ИИ · ВСТРОЕННЫЙ ГЕНЕРАТОР" }
             }
         }.start()
     }
