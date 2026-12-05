@@ -20,6 +20,9 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
     }
     fun playMergeEffect() { rendererImpl.pulse() }
     fun setAiModel(model: LocalSwordAI) { queueEvent { rendererImpl.setAiModel(model) } }
+    fun setDesignParameters(masteryRank: Int, seed: Int) {
+        queueEvent { rendererImpl.setDesignParameters(masteryRank, seed) }
+    }
 
     private class SwordRenderer(private val tierProvider: () -> Int) : GLSurfaceView.Renderer {
         private var program = 0
@@ -36,6 +39,10 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
         private var angle = 0f
         private var pulse = 0f
         private var builtTier = -1
+        private var builtSeed = Int.MIN_VALUE
+        private var builtRank = Int.MIN_VALUE
+        private var designSeed = 104729
+        private var designRank = 0
         private var aiModel: LocalSwordAI? = null
 
         override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
@@ -90,7 +97,9 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
         override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val tier = tierProvider().coerceAtLeast(1)
-            if (tier != builtTier) buildMesh(tier)
+            if (tier != builtTier || designSeed != builtSeed || designRank != builtRank) {
+                buildMesh(tier, designSeed, designRank)
+            }
             angle += .45f
             if (pulse > 0f) pulse = max(0f, pulse - .025f)
             Matrix.setIdentityM(model, 0)
@@ -117,41 +126,64 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
 
         fun pulse() { pulse = 1f }
         fun setAiModel(model: LocalSwordAI) { aiModel = model; builtTier = -1 }
+        fun setDesignParameters(rank: Int, seed: Int) {
+            designRank = rank.coerceAtLeast(0)
+            designSeed = seed
+            builtTier = -1
+        }
 
         private fun colorToArray(color: Int): FloatArray = floatArrayOf(
             Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f
         )
 
-        private fun buildMesh(tier: Int) {
+        private fun buildMesh(tier: Int, seed: Int, rank: Int) {
             builtTier = tier
+            builtSeed = seed
+            builtRank = rank
             val b = MeshBuilder()
-            val d = aiModel?.design(tier, tier * 7919 + 104729) ?: SwordDesign(
+            val d = aiModel?.design(tier, seed + tier * 7919, rank) ?: SwordDesign(
                 .25f, 2.55f, .55f, .45f, .72f, .18f, .5f, .58f, .18f, 5, 5, .6f
             )
-            val hue = ((tier * 31) % 360).toFloat()
-            val hsv = floatArrayOf(hue, .62f, 1f)
+            val variant = kotlin.math.abs(seed % 6)
+            val hue = ((tier * 31 + variant * 47 + rank * 13) % 360).toFloat()
+            val hsv = floatArrayOf(hue, .58f, 1f)
             val bladeColor = colorToArray(Color.HSVToColor(hsv))
-            val darkColor = colorToArray(Color.HSVToColor(floatArrayOf(hue, .85f, .34f)))
-            val gold = floatArrayOf(1f, .72f, .25f)
-            val silver = floatArrayOf(.82f, .9f, 1f)
-            val bright = floatArrayOf(.28f, .82f, 1f)
+            val darkColor = colorToArray(Color.HSVToColor(floatArrayOf(hue, .88f, .28f)))
+            val gold = if (variant % 2 == 0) floatArrayOf(1f, .72f, .25f) else floatArrayOf(.78f, .88f, 1f)
+            val silver = floatArrayOf(.86f, .92f, 1f)
+            val bright = colorToArray(Color.HSVToColor(floatArrayOf((hue + 145f) % 360f, .55f, 1f)))
 
-            // Neural output changes blade silhouette, length, curvature and tip profile.
+            // Six distinct blade families; the neural network controls their proportions.
             val w = d.bladeWidth
             val len = d.bladeLength
-            val bend = (d.curve - .5f) * .34f
-            val shoulder = w * (.72f + d.tipShape * .48f)
-            val tipX = bend * .55f
-            b.prism(
-                listOf(
-                    floatArrayOf(-w, .05f, 0f),
-                    floatArrayOf(w, .05f, 0f),
-                    floatArrayOf(shoulder + bend * .18f, len * .76f, 0f),
-                    floatArrayOf(tipX + w * (d.tipShape - .5f) * .22f, len, 0f),
-                    floatArrayOf(-shoulder + bend * .18f, len * .76f, 0f)
-                ), .075f + d.ornament * .025f, bladeColor, darkColor
-            )
-            b.box(bend * .12f, len * .43f, .086f, .018f + d.ornament * .018f, len * .31f, .012f, silver)
+            val bend = (d.curve - .5f) * .48f
+            val shoulder = w * (.62f + d.tipShape * .62f)
+            val tipX = bend * .62f
+            val bladePoints = when (variant) {
+                0 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
+                    floatArrayOf(shoulder+bend*.18f,len*.76f,0f),floatArrayOf(tipX,len,0f),
+                    floatArrayOf(-shoulder+bend*.18f,len*.76f,0f))
+                1 -> listOf(floatArrayOf(-w*.8f,.05f,0f),floatArrayOf(w,.05f,0f),
+                    floatArrayOf(w+bend,len*.48f,0f),floatArrayOf(w*.45f+bend,len*.88f,0f),
+                    floatArrayOf(tipX,len,0f),floatArrayOf(-w*.55f+bend,len*.72f,0f))
+                2 -> listOf(floatArrayOf(-w*1.35f,.05f,0f),floatArrayOf(w*1.35f,.05f,0f),
+                    floatArrayOf(w*1.05f+bend,len*.72f,0f),floatArrayOf(tipX,len,0f),
+                    floatArrayOf(-w*1.05f+bend,len*.72f,0f))
+                3 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
+                    floatArrayOf(w*.72f+bend,len*.42f,0f),floatArrayOf(w*1.15f+bend,len*.64f,0f),
+                    floatArrayOf(tipX,len,0f),floatArrayOf(-w*.72f+bend,len*.42f,0f))
+                4 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
+                    floatArrayOf(w*.56f+bend,len*.68f,0f),floatArrayOf(tipX,len,0f),
+                    floatArrayOf(-w*.56f+bend,len*.68f,0f))
+                else -> listOf(floatArrayOf(-w*1.2f,.05f,0f),floatArrayOf(w*1.2f,.05f,0f),
+                    floatArrayOf(w*.48f+bend,len*.62f,0f),floatArrayOf(tipX,len,0f),
+                    floatArrayOf(-w*.48f+bend,len*.62f,0f))
+            }
+            b.prism(bladePoints, .075f + d.ornament * .035f, bladeColor, darkColor)
+            // Raised central ridge, narrow fuller and polished cutting edges give the blade depth.
+            b.box(bend * .12f, len * .43f, .086f, .014f + d.ornament * .012f, len * .31f, .012f, silver)
+            b.box(-w*.78f+bend*.15f, len*.43f, .079f, .012f, len*.29f, .009f, bright)
+            b.box(w*.78f+bend*.15f, len*.43f, .079f, .012f, len*.29f, .009f, bright)
             b.box(0f, .24f, .105f, w * .42f, .07f, .02f, gold)
 
             // Guard geometry is generated with model-selected width and sweep.
