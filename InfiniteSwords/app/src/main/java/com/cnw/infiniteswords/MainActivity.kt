@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private var heroPowerLevel = 0
     private val swordEnhancements = IntArray(31)
     private var selectedSwordTier = 1
+    private var previewUpgrade = false
+    private var previewSeed = 104729
     private var lastTick = System.currentTimeMillis()
     private var spawnElapsed = 0L
     private lateinit var scene: Sword3DView
@@ -71,7 +73,7 @@ class MainActivity : Activity() {
     }
 
     private data class Boss(val name: String, val hp: Int, val armor: Int, val reward: Int)
-    private val bossNames = listOf("IRON GOLEM", "ASHEN WYRM", "VOID TITAN", "ETERNAL DRAGON", "CELESTIAL DEVOURER")
+    private val bossNames = listOf("ЖЕЛЕЗНЫЙ ГОЛЕМ", "ПЕПЕЛЬНЫЙ ЗМЕЙ", "ТИТАН ПУСТОТЫ", "ВЕЧНЫЙ ДРАКОН", "ПОЖИРАТЕЛЬ НЕБЕС")
 
     // Generate stats from the absolute encounter number: scaling never stops after a fixed boss list.
     private fun bossFor(index: Int): Boss {
@@ -210,21 +212,22 @@ class MainActivity : Activity() {
     private fun passiveIncome(): Double {
         // 2.25x tier growth guarantees a merge beats two parent swords; mastery carries forward.
         val base = board.filter { it > 0 }.sumOf { tier ->
-            .2 * 2.25.pow((tier - 1).toDouble()) *
+            .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
                 (1.0 + masteryRanks(tier) * .06)
         }
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { tier ->
-            tier.toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .09)
+            tier.coerceAtMost(30).toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .09)
         }
         val runDamage = base * (1.0 + damageLevel * .18) * reincarnationMultiplier
         return runDamage.roundToInt().coerceAtLeast(1) + heroPowerLevel * 3 + (heroLevel - 1) * 2
     }
     private fun spawnIntervalMs(): Long = (30000L * .88.pow(speedLevel)).toLong().coerceAtLeast(9000L)
-    private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceAtLeast(0)
-    private fun swordCost(level: Int): Int = (20.0 * 1.9.pow(level - 1)).roundToInt()
+    private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceIn(0, 30)
+    // Higher tiers cost more per unit of income, so merging remains worthwhile.
+    private fun swordCost(level: Int): Int = (20.0 * 2.55.pow((level - 1).coerceAtMost(29))).coerceAtMost(2_000_000_000.0).roundToInt()
 
     private fun onCellTap(index: Int) {
         if (selected < 0) {
@@ -419,44 +422,127 @@ class MainActivity : Activity() {
     }
 
 
+    private fun upgradeDescription(index: Int): String {
+        return when (index) {
+            0 -> {
+                val current = spawnIntervalMs() / 1000.0
+                val next = (30000.0 * .88.pow(speedLevel + 1)).coerceAtLeast(9000.0) / 1000.0
+                if (current <= 9.0) "Скорость уже достигла предела: меч появляется каждые 9 секунд."
+                else "Интервал появления: ${"%.1f".format(current)} с → ${"%.1f".format(next)} с (−${"%.1f".format(current-next)} с; −${"%.1f".format((current-next)/current*100)}%)."
+            }
+            1 -> "Множитель урона мечей: ×${"%.2f".format(1.0 + damageLevel * .18)} → ×${"%.2f".format(1.0 + (damageLevel + 1) * .18)}. Каждый уровень добавляет 18% к базовому урону."
+            2 -> "Множитель пассивного дохода: ×${"%.2f".format(1.0 + incomeLevel * .15)} → ×${"%.2f".format(1.0 + (incomeLevel + 1) * .15)}. Каждый уровень добавляет 15% к базовому доходу."
+            3 -> "Максимальное здоровье: ${heroMaxHp()} → ${heroMaxHp() + 25} ОЗ. Восстановление: ${1 + heroVitalityLevel} → ${2 + heroVitalityLevel} ОЗ в секунду."
+            else -> "Дополнительный урон героя за удар: +${heroPowerLevel * 3} → +${(heroPowerLevel + 1) * 3}. Улучшение даёт ещё +3 урона."
+        }
+    }
+
     private fun showUpgrades() {
-        val body = page("FORGE UPGRADES", "Permanent systems that strengthen your kingdom.")
+        val body = page("УЛУЧШЕНИЯ", "Перед покупкой можно увидеть точный эффект каждого уровня.")
         val levels = intArrayOf(speedLevel, damageLevel, incomeLevel, heroVitalityLevel, heroPowerLevel)
-        val names = arrayOf("SPAWN SPEED", "SWORD DAMAGE", "PASSIVE INCOME", "HERO VITALITY", "HERO POWER")
+        val names = arrayOf("СКОРОСТЬ ПОЯВЛЕНИЯ", "УРОН МЕЧЕЙ", "ПАССИВНЫЙ ДОХОД", "ЖИВУЧЕСТЬ ГЕРОЯ", "СИЛА ГЕРОЯ")
         for (index in names.indices) {
+            body.addView(TextView(this).apply {
+                text = names[index] + " · УРОВЕНЬ " + levels[index]
+                textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+                setPadding(0, dp(13), 0, dp(5))
+            })
+            body.addView(TextView(this).apply {
+                text = upgradeDescription(index)
+                textSize = 12f; setTextColor(Color.rgb(174, 193, 229))
+                setPadding(dp(2), dp(2), dp(2), dp(6))
+            })
             val cost = upgradeCost(levels[index], index + 1)
-            val button = makeButton(names[index] + "  -  LV " + levels[index] + "  -  " + cost + " COINS", false)
+            val capped = index == 0 && spawnIntervalMs() <= 9000L
+            val button = makeButton(if (capped) "МАКСИМАЛЬНЫЙ УРОВЕНЬ" else "УЛУЧШИТЬ · $cost ЗОЛОТА", false)
+            button.isEnabled = !capped && coins >= cost
+            button.alpha = if (button.isEnabled) 1f else .45f
             button.setOnClickListener { buyUpgrade(index); showUpgrades() }
-            body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
+            body.addView(button, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(3) })
         }
         showPage(body, 1)
     }
 
 
     private fun showArsenal() {
-        val body = page("REINCARNATION FORGE", "Spend permanent reincarnation points to evolve each sword tier.")
+        val body = page("КУЗНИЦА МАСТЕРСТВА", "Сначала осмотри меч и будущую форму. Покупка происходит только по отдельной кнопке.")
         body.addView(TextView(this).apply {
-            text = "AVAILABLE RP  $reincarnationPoints     ·     GLOBAL MULTIPLIER ×${"%.2f".format(reincarnationMultiplier)}"
+            text = "ОЧКИ РЕИНКАРНАЦИИ: $reincarnationPoints    ·    ПОСТОЯННЫЙ БОНУС: ×${"%.2f".format(reincarnationMultiplier)}"
             textSize = 13f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
             setPadding(0, dp(5), 0, dp(10))
         })
         val preview = Sword3DView(this) { selectedSwordTier }
-        body.addView(preview, LinearLayout.LayoutParams(-1, dp(220)))
-        for (tier in 1..highestLevel().coerceAtMost(30)) {
-            val rank = swordEnhancements[tier]
-            val cost = rank + 1
-            val button = makeButton("TIER " + tier + "  ·  FORGE LV " + rank + "  ·  " + cost + " RP", tier == selectedSwordTier)
-            button.setOnClickListener {
-                selectedSwordTier = tier
+        preview.setDesignParameters(swordEnhancements[selectedSwordTier], previewSeed)
+        body.addView(preview, LinearLayout.LayoutParams(-1, dp(245)))
+        val status = TextView(this).apply {
+            text = "МЕЧ УРОВНЯ $selectedSwordTier · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier]}"
+            textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        body.addView(status)
+        val details = TextView(this).apply {
+            text = "Текущая форма: вариант кузницы №${previewSeed % 1000}. Улучшение повышает доход и урон, а также меняет геометрию клинка, гарду и украшения."
+            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); gravity = Gravity.CENTER
+            setPadding(dp(6), dp(4), dp(6), dp(10))
+        }
+        body.addView(details)
+        body.addView(makeButton("ПОКАЗАТЬ ТЕКУЩИЙ МЕЧ", false).apply {
+            setOnClickListener {
+                previewUpgrade = false
+                preview.setDesignParameters(swordEnhancements[selectedSwordTier], previewSeed)
+                status.text = "ТЕКУЩИЙ МЕЧ УРОВНЯ $selectedSwordTier · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier]}"
+                details.text = "Это внешний вид до улучшения. Очки реинкарнации не тратятся."
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(4) })
+        body.addView(makeButton("ПРЕДПРОСМОТР УЛУЧШЕНИЯ", true).apply {
+            setOnClickListener {
+                previewUpgrade = true
+                preview.setDesignParameters(swordEnhancements[selectedSwordTier] + 1, previewSeed)
+                status.text = "ПРЕДПРОСМОТР · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier] + 1}"
+                details.text = "Так будет выглядеть меч после покупки. Это только просмотр — очки пока не списываются."
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(7) })
+        body.addView(makeButton("СГЕНЕРИРОВАТЬ ДРУГОЙ ВАРИАНТ", false).apply {
+            setOnClickListener {
+                previewSeed += 7919
+                preview.setDesignParameters(swordEnhancements[selectedSwordTier] + if (previewUpgrade) 1 else 0, previewSeed)
+                details.text = "Новый вариант создан локальным ИИ. Просмотр не расходует очки."
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(7) })
+        val cost = swordEnhancements[selectedSwordTier] + 1
+        body.addView(makeButton("УЛУЧШИТЬ МЕЧ · $cost ОР", true).apply {
+            isEnabled = reincarnationPoints >= cost
+            alpha = if (isEnabled) 1f else .45f
+            setOnClickListener {
                 if (reincarnationPoints >= cost) {
                     reincarnationPoints -= cost
-                    swordEnhancements[tier]++
+                    swordEnhancements[selectedSwordTier]++
+                    previewUpgrade = false
                     saveGame()
-                    Toast.makeText(this, "TIER " + tier + " PERMANENTLY REFORGED", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, "NOT ENOUGH REINCARNATION POINTS", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "МЕЧ УЛУЧШЕН · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier]}", Toast.LENGTH_SHORT).show()
+                    showArsenal()
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(12) })
+        body.addView(TextView(this).apply {
+            text = "УЛУЧШЕНИЕ: +6% к доходу и +9% к урону за каждый ранг мастерства, а также более сложная форма и дополнительные детали в 3D-модели."
+            textSize = 12f; setTextColor(Color.rgb(173, 194, 232)); gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(12))
+        })
+        body.addView(TextView(this).apply {
+            text = "ВЫБРАТЬ УРОВЕНЬ МЕЧА"
+            textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        for (tier in 1..highestLevel().coerceAtMost(30)) {
+            val button = makeButton("МЕЧ УРОВНЯ $tier · МАСТЕРСТВО ${swordEnhancements[tier]}", tier == selectedSwordTier)
+            button.setOnClickListener {
+                selectedSwordTier = tier
+                previewUpgrade = false
+                previewSeed = 104729 + tier * 7919
                 showArsenal()
             }
-            body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(7) })
+            body.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
         }
         showPage(body, 2)
     }
