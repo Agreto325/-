@@ -76,7 +76,7 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
             colorHandle = GLES20.glGetAttribLocation(program, "aColor")
             mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
             Matrix.setLookAtM(view, 0, 0f, .15f, 8.5f, 0f, .35f, 0f, 0f, 1f, 0f)
-            buildMesh(1)
+            buildMesh(1, designSeed, designRank)
         }
 
         private fun compile(type: Int, code: String): Int {
