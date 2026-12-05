@@ -29,6 +29,10 @@ class MainActivity : Activity() {
     private var speedLevel = 0
     private var bossWins = 0
     private var bossHpLeft = -1
+    private var mana = 100.0
+    private var manaCapacityLevel = 0
+    private var manaRegenLevel = 0
+    private var lastManaTimestamp = System.currentTimeMillis()
     private var heroHp = 100
     private var heroLevel = 1
     private var heroXp = 0
@@ -74,6 +78,8 @@ class MainActivity : Activity() {
             lastTick = now
             coins += passiveIncome() * elapsed
             heroHp = (heroHp + ((1 + heroVitalityLevel) * elapsed).toInt()).coerceAtMost(heroMaxHp())
+            mana = (mana + manaRegenPerSecond() * elapsed).coerceAtMost(maxMana())
+            lastManaTimestamp = now
             spawnElapsed += (elapsed * 1000).toLong()
             val interval = spawnIntervalMs()
             if (spawnElapsed >= interval && board.any { it == 0 }) {
@@ -887,6 +893,26 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(6) })
 
         body.addView(TextView(this).apply {
+            text = (if (isEnglish) "MANA" else "МАНА") + " · " + mana.toInt() + " / " + maxMana().toInt()
+            textSize = 17f; setTextColor(Color.rgb(118,207,255)); typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(5))
+        })
+        val manaBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = maxMana().toInt().coerceAtLeast(1); progress = mana.toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(78,180,255))
+        }
+        body.addView(manaBar, LinearLayout.LayoutParams(-1, dp(10)))
+        body.addView(TextView(this).apply {
+            text = (if (isEnglish) "Regeneration: " else "Восстановление: ") +
+                "%.2f".format(manaRegenPerSecond()) + (if (isEnglish) " mana/sec" else " маны/с") +
+                (if (isEnglish) "\nMana cannot be restored by potions." else "\nЗелья не восстанавливают ману.")
+            textSize = 12f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, dp(8))
+        })
+        addManaUpgrade(body, true)
+        addManaUpgrade(body, false)
+
+        body.addView(TextView(this).apply {
             text = if (isEnglish) "PERMANENT HERO SKILLS" else "ПОСТОЯННЫЕ НАВЫКИ ГЕРОЯ"
             textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(22), 0, dp(5))
@@ -958,7 +984,7 @@ class MainActivity : Activity() {
     private fun showBoss() {
         val boss = bossFor(bossWins)
         val reward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
-        if (bossHpLeft < 0 || bossHpLeft > boss.hp) bossHpLeft = boss.hp
+        if (bossHpLeft < 0 || bossHpLeft > boss.hp) { bossHpLeft = boss.hp; saveBossProgress() }
         val body = page("АРЕНА БОССОВ", "Сражайся с боссом, выживай и забирай награду.")
         val bossArt = BossView(this).apply {
             setBoss(bossWins)
@@ -1006,10 +1032,10 @@ class MainActivity : Activity() {
                 (if (strikeCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + strikeCooldown else ""),
             false
         ).apply {
-            isEnabled = heroSkillStrike > 0 && strikeCooldown == 0
+            isEnabled = heroSkillStrike > 0 && strikeCooldown == 0 && mana >= strikeManaCost()
             alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
-                resolveHeroAction(boss, bossArt, 2.0 + heroSkillStrike * .35, 3)
+                if (spendMana(strikeManaCost())) resolveHeroAction(boss, bossArt, 2.0 + heroSkillStrike * .35, 3)
                 showBoss()
             }
         }
@@ -1019,9 +1045,10 @@ class MainActivity : Activity() {
                 (if (shieldCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + shieldCooldown else ""),
             false
         ).apply {
-            isEnabled = heroSkillShield > 0 && shieldCooldown == 0
+            isEnabled = heroSkillShield > 0 && shieldCooldown == 0 && mana >= shieldManaCost()
             alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
+                if (!spendMana(shieldManaCost())) return@setOnClickListener
                 shieldCharges = 1
                 shieldCooldown = 4
                 resolveHeroAction(boss, bossArt, 0.0)
@@ -1033,9 +1060,10 @@ class MainActivity : Activity() {
                 (if (healCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + healCooldown else ""),
             false
         ).apply {
-            isEnabled = heroSkillHeal > 0 && healCooldown == 0
+            isEnabled = heroSkillHeal > 0 && healCooldown == 0 && mana >= healManaCost()
             alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
+                if (!spendMana(healManaCost())) return@setOnClickListener
                 val heal = (heroMaxHp() * (.25 + heroSkillHeal * .05)).roundToInt()
                 heroHp = (heroHp + heal).coerceAtMost(heroMaxHp())
                 healCooldown = 4
@@ -1088,6 +1116,7 @@ class MainActivity : Activity() {
         }
         refreshUi()
         saveGame()
+        saveBossProgress()
     }
 
     private fun loadLocalAiModel() {
@@ -1124,6 +1153,63 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun maxMana(): Double = 100.0 + manaCapacityLevel * 20.0
+    private fun manaRegenPerSecond(): Double = 1.0 + manaRegenLevel * 0.25
+    private fun strikeManaCost(): Double = 25.0
+    private fun shieldManaCost(): Double = 20.0
+    private fun healManaCost(): Double = 30.0
+
+    private fun spendMana(amount: Double): Boolean {
+        if (mana + 0.0001 < amount) {
+            Toast.makeText(this, if (isEnglish) "Not enough mana. Wait for regeneration." else "Недостаточно маны. Подожди восстановления.", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        mana = (mana - amount).coerceAtLeast(0.0)
+        return true
+    }
+
+    private fun addManaUpgrade(body: LinearLayout, capacity: Boolean) {
+        val level = if (capacity) manaCapacityLevel else manaRegenLevel
+        val cost = (120.0 * 1.65.pow(level.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
+        val title = if (capacity) {
+            if (isEnglish) "MANA CAPACITY · LV. $level" else "ЗАПАС МАНЫ · УР. $level"
+        } else {
+            if (isEnglish) "MANA REGEN · LV. $level" else "РЕГЕНЕРАЦИЯ МАНЫ · УР. $level"
+        }
+        val effect = if (capacity) {
+            if (isEnglish) "Maximum mana: ${maxMana().toInt()} → ${(maxMana()+20).toInt()} (+20)." else "Максимум маны: ${maxMana().toInt()} → ${(maxMana()+20).toInt()} (+20)."
+        } else {
+            if (isEnglish) "Regeneration: ${"%.2f".format(manaRegenPerSecond())} → ${"%.2f".format(manaRegenPerSecond()+.25)} mana/sec." else "Восстановление: ${"%.2f".format(manaRegenPerSecond())} → ${"%.2f".format(manaRegenPerSecond()+.25)} маны/с."
+        }
+        body.addView(TextView(this).apply {
+            text = title + " · " + effect
+            textSize = 12f; setTextColor(Color.rgb(174,193,229)); setPadding(0, dp(8), 0, dp(3))
+        })
+        body.addView(makeButton((if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + cost + (if (isEnglish) " GOLD" else " ЗОЛОТА"), false).apply {
+            isEnabled = coins >= cost
+            alpha = if (isEnabled) 1f else .45f
+            setOnClickListener {
+                if (coins >= cost) {
+                    coins -= cost.toDouble()
+                    if (capacity) {
+                        manaCapacityLevel++
+                        mana = (mana + 20.0).coerceAtMost(maxMana())
+                    } else manaRegenLevel++
+                    saveGame()
+                    showHero()
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(3) })
+    }
+
+    private fun saveBossProgress() {
+        getSharedPreferences("save", MODE_PRIVATE).edit()
+            .putInt("bossWins", bossWins)
+            .putInt("bossHpLeft", bossHpLeft)
+            .putInt("bossHpStage", bossWins)
+            .commit()
+    }
+
     private fun saveGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
         prefs.edit()
@@ -1138,6 +1224,10 @@ class MainActivity : Activity() {
             .putInt("speedLevel", speedLevel)
             .putInt("bossWins", bossWins)
             .putInt("bossHpLeft", bossHpLeft)
+            .putInt("bossHpStage", bossWins)
+            .putLong("manaMilli", (mana * 1000.0).toLong())
+            .putInt("manaCapacityLevel", manaCapacityLevel).putInt("manaRegenLevel", manaRegenLevel)
+            .putLong("lastManaTimestamp", lastManaTimestamp)
             .putInt("heroHp", heroHp).putInt("heroLevel", heroLevel).putInt("heroXp", heroXp)
             .putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
             .putInt("heroSkillStrike", heroSkillStrike).putInt("heroSkillShield", heroSkillShield).putInt("heroSkillHeal", heroSkillHeal)
@@ -1159,7 +1249,14 @@ class MainActivity : Activity() {
         damageLevel = prefs.getInt("damageLevel", 0)
         speedLevel = prefs.getInt("speedLevel", 0)
         bossWins = prefs.getInt("bossWins", 0)
-        bossHpLeft = prefs.getInt("bossHpLeft", -1)
+        bossHpLeft = if (prefs.getInt("bossHpStage", -1) == bossWins) prefs.getInt("bossHpLeft", -1) else -1
+        manaCapacityLevel = prefs.getInt("manaCapacityLevel", 0).coerceAtLeast(0)
+        manaRegenLevel = prefs.getInt("manaRegenLevel", 0).coerceAtLeast(0)
+        mana = (prefs.getLong("manaMilli", 100000L) / 1000.0).coerceIn(0.0, maxMana())
+        lastManaTimestamp = prefs.getLong("lastManaTimestamp", System.currentTimeMillis())
+        val offlineManaSeconds = ((System.currentTimeMillis() - lastManaTimestamp).coerceAtLeast(0L) / 1000.0).coerceAtMost(86400.0)
+        mana = (mana + manaRegenPerSecond() * offlineManaSeconds).coerceAtMost(maxMana())
+        lastManaTimestamp = System.currentTimeMillis()
         heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0)
         heroPowerLevel = prefs.getInt("heroPowerLevel", 0)
         heroSkillStrike = prefs.getInt("heroSkillStrike", 0).coerceAtLeast(0)
