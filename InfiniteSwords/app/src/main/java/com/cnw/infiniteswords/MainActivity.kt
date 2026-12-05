@@ -99,7 +99,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(9, 12, 29))
         }
         root.addView(TextView(this).apply {
-            text = "INFINITE SWORDS ³ᴰ"; textSize = 22f; setTextColor(Color.WHITE)
+            text = "БЕСКОНЕЧНЫЕ МЕЧИ 3D"; textSize = 22f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = .1f
         }, LinearLayout.LayoutParams(-1, dp(42)))
