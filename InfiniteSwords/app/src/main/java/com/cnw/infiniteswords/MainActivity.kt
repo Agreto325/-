@@ -41,6 +41,8 @@ class MainActivity : Activity() {
     private var shieldCooldown = 0
     private var healCooldown = 0
     private var shieldCharges = 0
+    private var bossAnimHitNext = false
+    private var bossAnimAttackNext = false
     private val swordEnhancements = IntArray(31)
     private var selectedSwordTier = 1
     private var previewUpgrade = false
@@ -952,7 +954,13 @@ class MainActivity : Activity() {
         val reward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
         if (bossHpLeft < 0 || bossHpLeft > boss.hp) bossHpLeft = boss.hp
         val body = page("АРЕНА БОССОВ", "Сражайся с боссом, выживай и забирай награду.")
-        val bossArt = BossView(this).apply { setBoss(bossWins) }
+        val bossArt = BossView(this).apply {
+            setBoss(bossWins)
+            if (bossAnimHitNext) playHit()
+            if (bossAnimAttackNext) playAttack()
+        }
+        bossAnimHitNext = false
+        bossAnimAttackNext = false
         body.addView(bossArt, LinearLayout.LayoutParams(-1, dp(250)))
         body.addView(TextView(this).apply {
             text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " + boss.name
@@ -982,7 +990,6 @@ class MainActivity : Activity() {
         })
         body.addView(makeButton(if (isEnglish) "⚔ QUICK STRIKE" else "⚔ БЫСТРЫЙ УДАР", true).apply {
             setOnClickListener {
-                bossArt.playHit()
                 resolveHeroAction(boss, bossArt, 1.0)
                 showBoss()
             }
@@ -995,7 +1002,6 @@ class MainActivity : Activity() {
             isEnabled = heroSkillStrike > 0 && strikeCooldown == 0
             alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
-                bossArt.playHit()
                 resolveHeroAction(boss, bossArt, 2.0 + heroSkillStrike * .35, 3)
                 showBoss()
             }
@@ -1041,12 +1047,14 @@ class MainActivity : Activity() {
     }
 
     private fun resolveHeroAction(boss: Boss, bossArt: BossView, multiplier: Double, cooldown: Int = 0) {
+        bossAnimHitNext = multiplier > 0.0
+        bossAnimAttackNext = false
         if (multiplier > 0.0) {
             val damage = ((totalDamage() * multiplier).roundToInt() - boss.armor).coerceAtLeast(1)
             bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
         }
         if (bossHpLeft > 0) {
-            bossArt.playAttack()
+            bossAnimAttackNext = true
             var incoming = (8.0 + bossWins * 1.35 + boss.armor * .25).roundToInt().coerceAtLeast(3)
             if (shieldCharges > 0) {
                 val reduction = (.45 + heroSkillShield * .10).coerceAtMost(.9)
