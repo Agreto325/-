@@ -105,7 +105,7 @@ class MainActivity : Activity() {
         }
         root.addView(stats)
         aiStatus = TextView(this).apply {
-            text = "LOCAL DESIGN AI · CHECKING"
+            text = "ЛОКАЛЬНЫЙ ИИ · ПРОВЕРКА"
             textSize = 10f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
         }
         root.addView(aiStatus, LinearLayout.LayoutParams(-1, dp(20)))
@@ -141,7 +141,7 @@ class MainActivity : Activity() {
         }
         root.addView(info, LinearLayout.LayoutParams(-1, -2))
         val boardTitle = TextView(this).apply {
-            text = "FORGE GRID · 7 × 7"; textSize = 13f; setTextColor(Color.WHITE)
+            text = "ПОЛЕ КУЗНИ · 7 × 7"; textSize = 13f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(7), 0, dp(6))
         }
@@ -200,9 +200,9 @@ class MainActivity : Activity() {
         }
         if (levelsGained > 0) {
             heroHp = heroMaxHp()
-            Toast.makeText(this, "HERO LEVEL UP! LV $heroLevel · +${levelsGained * 10} MAX HP · +${levelsGained * 2} DAMAGE", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "НОВЫЙ УРОВЕНЬ ГЕРОЯ! $heroLevel · +${levelsGained * 10} К МАКС. ОЗ · +${levelsGained * 2} УРОНА", Toast.LENGTH_LONG).show()
         } else {
-            Toast.makeText(this, "BOSS DEFEATED · +$earned HERO XP", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "БОСС ПОБЕЖДЁН · +$earned ОПЫТА ГЕРОЯ", Toast.LENGTH_LONG).show()
         }
     }
     private fun swordCount(): Int = board.count { it > 0 }
@@ -260,7 +260,7 @@ class MainActivity : Activity() {
                 board[destination] = movingTier
                 board[source] = 0
                 animateCell(destination)
-                Toast.makeText(this, "SWORD MOVED", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "МЕЧ ПЕРЕМЕЩЁН", Toast.LENGTH_SHORT).show()
             }
             targetTier == movingTier -> {
                 board[destination] = movingTier + 1
@@ -269,14 +269,14 @@ class MainActivity : Activity() {
                 coins += 3.0 * (movingTier + 1)
                 if ((movingTier + 1) % 5 == 0) shards++
                 if (::scene.isInitialized) scene.playMergeEffect()
-                Toast.makeText(this, "SWORD EVOLVED · TIER " + (movingTier + 1), Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "МЕЧ ОБЪЕДИНЁН · УРОВЕНЬ " + (movingTier + 1), Toast.LENGTH_SHORT).show()
             }
             else -> {
                 board[source] = targetTier
                 board[destination] = movingTier
                 animateCell(source)
                 animateCell(destination)
-                Toast.makeText(this, "SWORDS SWAPPED", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "МЕЧИ ПОМЕНЯНЫ МЕСТАМИ", Toast.LENGTH_SHORT).show()
             }
         }
         refreshUi()
@@ -301,12 +301,12 @@ class MainActivity : Activity() {
     private fun refreshUi() {
         if (!::stats.isInitialized) return
         stats.text = "◆ ${coins.toLong()}  ·  +${"%.1f".format(passiveIncome())}/s   ✧ $shards   ⚔ ${swordCount()}/49   ×${"%.2f".format(reincarnationMultiplier)}   RP $reincarnationPoints"
-        heroStats.text = "THE FORGEBORN · LEVEL $heroLevel · ${heroHp}/${heroMaxHp()} HP"
-        heroXpText.text = "HERO XP  $heroXp / ${xpForNextLevel()}  ·  NEXT LEVEL +10 HP / +2 DAMAGE"
+        heroStats.text = "ГЕРОЙ · УРОВЕНЬ $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
+        heroXpText.text = "ОПЫТ  $heroXp / ${xpForNextLevel()}  ·  СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
         heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
         heroHpBar.max = heroMaxHp(); heroHpBar.progress = heroHp
         heroView.setHealth(heroHp.toFloat() / heroMaxHp())
-        info.text = "MAX TIER ${highestLevel()}  ·  SPAWN TIER ${(highestLevel() - 5).coerceAtLeast(1)}  ·  SHOP MAX ${shopMaxLevel()}  ·  NEXT SPAWN ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s"
+        info.text = "МАКС. УРОВЕНЬ ${highestLevel()}  ·  ПОЯВЛЕНИЕ: ${(highestLevel() - 5).coerceAtLeast(1)}  ·  МАГАЗИН ДО: ${shopMaxLevel()}  ·  СЛЕД. МЕЧ ЧЕРЕЗ ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)} с"
         for (i in 0 until 49) {
             val tier = board[i]
             val cell = boardCells[i]
@@ -352,7 +352,7 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(5), dp(5), dp(7))
             setBackgroundColor(Color.rgb(12, 19, 38))
         }
-        val labels = arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSS")
+        val labels = arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ")
         for (index in labels.indices) {
             dock.addView(GameNavItemView(this, index, labels[index], index == selectedTab) {
                 when (index) {
@@ -388,18 +388,18 @@ class MainActivity : Activity() {
 
     private fun showShop() {
         val cap = shopMaxLevel()
-        val body = page("SWORD SUMMONING", "Choose a sword rank to summon onto an empty board cell.")
+        val body = page("МАГАЗИН МЕЧЕЙ", "Выбери уровень меча, чтобы добавить его на свободную клетку поля.")
         if (cap < 1) body.addView(TextView(this).apply {
-            text = "Reach tier 3 to unlock the shop."
+            text = "Достигни 3-го уровня меча, чтобы открыть магазин."
             textSize = 15f
             setTextColor(Color.WHITE)
         })
         for (level in 1..cap) {
-            val button = makeButton("SUMMON TIER " + level + "  -  " + swordCost(level) + " COINS", true)
+            val button = makeButton("ПРИЗВАТЬ МЕЧ УРОВНЯ " + level + " · " + swordCost(level) + " ЗОЛОТА", true)
             button.setOnClickListener { buySword(level); showShop() }
             body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
         }
-        body.addView(makeButton("FORGE SYSTEM UPGRADES", false).apply {
+        body.addView(makeButton("УЛУЧШЕНИЯ ИГРОВЫХ СИСТЕМ", false).apply {
             setOnClickListener { showUpgrades() }
         }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(18) })
         showPage(body, 1)
@@ -407,12 +407,12 @@ class MainActivity : Activity() {
 
     private fun buySword(level: Int) {
         if (level > shopMaxLevel() || board.none { it == 0 }) {
-            Toast.makeText(this, "Not available: board full or tier locked.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Недоступно: поле заполнено или уровень закрыт.", Toast.LENGTH_SHORT).show()
             return
         }
         val cost = swordCost(level)
         if (coins < cost) {
-            Toast.makeText(this, "Not enough coins.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Недостаточно золота.", Toast.LENGTH_SHORT).show()
             return
         }
         coins -= cost
@@ -563,7 +563,7 @@ class MainActivity : Activity() {
         coins -= cost
         when (kind) { 0 -> speedLevel++; 1 -> damageLevel++; 2 -> incomeLevel++; 3 -> { heroVitalityLevel++; heroHp += 25 }; else -> heroPowerLevel++ }
         refreshUi(); saveGame()
-        Toast.makeText(this, "UPGRADE PURCHASED", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "УЛУЧШЕНИЕ КУПЛЕНО", Toast.LENGTH_SHORT).show()
     }
 
 
@@ -573,7 +573,7 @@ class MainActivity : Activity() {
     private fun performReincarnation() {
         val earned = reincarnationReward()
         if (earned <= 0) {
-            Toast.makeText(this, "DEFEAT A BOSS OR REACH SWORD TIER 6 FIRST", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "СНАЧАЛА ПОБЕДИ БОССА ИЛИ ДОСТИГНИ 6-ГО УРОВНЯ МЕЧА", Toast.LENGTH_LONG).show()
             return
         }
         reincarnationPoints += earned
@@ -598,37 +598,37 @@ class MainActivity : Activity() {
         selectedSwordTier = 1
         saveGame()
         refreshUi()
-        Toast.makeText(this, "REBIRTH COMPLETE · +$earned RP · ×${"%.2f".format(reincarnationMultiplier)}", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "ВОЗРОЖДЕНИЕ ЗАВЕРШЕНО · +$earned ОР · ×${"%.2f".format(reincarnationMultiplier)}", Toast.LENGTH_LONG).show()
         showForgeScreen()
     }
 
     private fun showReincarnationConfirm() {
         val earned = reincarnationReward()
-        val body = page("REINCARNATION", "Reset this run to gain permanent power.")
+        val body = page("РЕИНКАРНАЦИЯ", "Начни новый цикл и получи постоянное усиление.")
         body.addView(TextView(this).apply {
-            text = "YOU WILL GAIN  +$earned RP\nGLOBAL BONUS  ×${"%.2f".format(reincarnationMultiplier)} → ×${"%.2f".format(reincarnationMultiplier + earned * 0.05)}\n\nTHE BOARD, COINS, BOSSES, HERO LEVEL AND NORMAL UPGRADES WILL RESET.\n\nREINCARNATION POINTS, GLOBAL MULTIPLIER AND SWORD MASTERY WILL REMAIN."
+            text = "ТЫ ПОЛУЧИШЬ  +$earned ОЧКОВ РЕИНКАРНАЦИИ\nОБЩИЙ БОНУС  ×${"%.2f".format(reincarnationMultiplier)} → ×${"%.2f".format(reincarnationMultiplier + earned * 0.05)}\n\nПОЛЕ, ЗОЛОТО, БОССЫ, УРОВЕНЬ ГЕРОЯ И ОБЫЧНЫЕ УЛУЧШЕНИЯ СБРОСЯТСЯ.\n\nОЧКИ РЕИНКАРНАЦИИ, ОБЩИЙ МНОЖИТЕЛЬ И МАСТЕРСТВО МЕЧЕЙ СОХРАНЯТСЯ."
             textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setLineSpacing(dp(5).toFloat(), 1f)
             setPadding(dp(8), dp(18), dp(8), dp(22))
         })
-        body.addView(makeButton("CONFIRM REINCARNATION", true).apply {
+        body.addView(makeButton("ПОДТВЕРДИТЬ РЕИНКАРНАЦИЮ", true).apply {
             isEnabled = earned > 0
             alpha = if (earned > 0) 1f else .45f
             setOnClickListener { performReincarnation() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
-        body.addView(makeButton("CANCEL · KEEP PLAYING", false).apply {
+        body.addView(makeButton("ОТМЕНА · ПРОДОЛЖИТЬ ИГРУ", false).apply {
             setOnClickListener { showHero() }
         }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
         showPage(body, 3)
     }
 
     private fun showHero() {
-        val body = page("THE FORGEBORN", "Your champion grows stronger after every god defeated.")
+        val body = page("ГЕРОЙ", "Твой воин становится сильнее после каждой победы над боссом.")
         val portrait = HeroView(this)
         portrait.setHealth(heroHp.toFloat() / heroMaxHp())
         body.addView(portrait, LinearLayout.LayoutParams(-1, dp(210)))
         body.addView(TextView(this).apply {
-            text = "LEVEL " + heroLevel + "     " + heroHp + " / " + heroMaxHp() + " HP"
+            text = "УРОВЕНЬ " + heroLevel + "     " + heroHp + " / " + heroMaxHp() + " ОЗ"
             textSize = 18f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -640,24 +640,24 @@ class MainActivity : Activity() {
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91,174,255))
         }
         body.addView(TextView(this).apply {
-            text = "HERO EXPERIENCE  " + heroXp + " / " + xpForNextLevel()
+            text = "ОПЫТ ГЕРОЯ  " + heroXp + " / " + xpForNextLevel()
             textSize = 12f
             setTextColor(Color.rgb(165,184,224))
             gravity = Gravity.CENTER
         })
         body.addView(xp, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(6) })
         body.addView(TextView(this).apply {
-            text = "REINCARNATION  ·  ×${"%.2f".format(reincarnationMultiplier)} GLOBAL BONUS\nBANKED POINTS  $reincarnationPoints  ·  NEXT RESET  +${reincarnationReward()} RP"
+            text = "РЕИНКАРНАЦИЯ  ·  ОБЩИЙ БОНУС ×${"%.2f".format(reincarnationMultiplier)}\nНАКОПЛЕНО  $reincarnationPoints ОР  ·  ЗА СБРОС +${reincarnationReward()} ОР"
             textSize = 13f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, dp(8))
         })
-        body.addView(makeButton("REINCARNATE · RESET RUN", true).apply {
+        body.addView(makeButton("РЕИНКАРНИРОВАТЬ · СБРОСИТЬ ПРОГРЕСС", true).apply {
             setOnClickListener { showReincarnationConfirm() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(6) })
-        body.addView(makeButton("VITALITY · LV " + heroVitalityLevel + " · " + upgradeCost(heroVitalityLevel,4) + " COINS", false).apply {
+        body.addView(makeButton("ЖИВУЧЕСТЬ · УР. " + heroVitalityLevel + " · " + upgradeCost(heroVitalityLevel,4) + " ЗОЛОТА", false).apply {
             setOnClickListener { buyUpgrade(3); showHero() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(16) })
-        body.addView(makeButton("POWER · LV " + heroPowerLevel + " · " + upgradeCost(heroPowerLevel,5) + " COINS", true).apply {
+        body.addView(makeButton("СИЛА · УР. " + heroPowerLevel + " · " + upgradeCost(heroPowerLevel,5) + " ЗОЛОТА", true).apply {
             setOnClickListener { buyUpgrade(4); showHero() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
         showPage(body, 3)
@@ -667,7 +667,7 @@ class MainActivity : Activity() {
         val boss = bossFor(bossWins)
         val scaledReward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
         if (bossHpLeft < 0 || bossHpLeft > boss.hp) bossHpLeft = boss.hp
-        val body = page("GODFALL ARENA", "A dedicated boss encounter. Strike, survive and claim rewards.")
+        val body = page("АРЕНА БОССОВ", "Сражайся с боссом, выживай и забирай награду.")
         body.addView(BossView(this), LinearLayout.LayoutParams(-1, dp(250)))
         val hp = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = boss.hp
@@ -675,7 +675,7 @@ class MainActivity : Activity() {
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 91, 112))
         }
         body.addView(TextView(this).apply {
-            text = boss.name + "  -  " + bossHpLeft + " / " + boss.hp + " HP\nARMOR " + boss.armor + "  -  REWARD " + scaledReward + " COINS"
+            text = boss.name + "  ·  " + bossHpLeft + " / " + boss.hp + " ОЗ\nБРОНЯ " + boss.armor + "  ·  НАГРАДА " + scaledReward + " ЗОЛОТА"
             textSize = 14f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -690,7 +690,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(12))
         })
-        body.addView(makeButton("ARCANE STRIKE", true).apply {
+        body.addView(makeButton("МАГИЧЕСКИЙ УДАР", true).apply {
             setOnClickListener {
                 heroView.playAttack()
                 bossHpLeft = (bossHpLeft - (totalDamage() - boss.armor).coerceAtLeast(1)).coerceAtLeast(0)
@@ -704,7 +704,7 @@ class MainActivity : Activity() {
                     awardBossExperience(bossWins)
                     bossWins++
                     bossHpLeft = -1
-                    Toast.makeText(this@MainActivity, "BOSS REWARD - " + scaledReward + " COINS", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "НАГРАДА ЗА БОССА · " + scaledReward + " ЗОЛОТА", Toast.LENGTH_LONG).show()
                 }
                 refreshUi()
                 saveGame()
@@ -719,11 +719,11 @@ class MainActivity : Activity() {
         if (modelFile.exists()) {
             try {
                 scene.setAiModel(LocalSwordAI.fromJson(modelFile.readText()))
-                aiStatus.text = "✦ LOCAL DESIGN AI · READY OFFLINE"
+                aiStatus.text = "✦ ЛОКАЛЬНЫЙ ИИ · РАБОТАЕТ ОФЛАЙН"
                 return
             } catch (_: Exception) { modelFile.delete() }
         }
-        aiStatus.text = "LOCAL DESIGN AI · DOWNLOADING MODEL ONCE"
+        aiStatus.text = "ЛОКАЛЬНЫЙ ИИ · ПЕРВАЯ ЗАГРУЗКА МОДЕЛИ"
         Thread {
             try {
                 val connection = (URL("https://raw.githubusercontent.com/Agreto325/-/main/InfiniteSwords/ai/sword_design_model.json").openConnection() as HttpURLConnection).apply {
@@ -735,10 +735,10 @@ class MainActivity : Activity() {
                 modelFile.writeText(modelText)
                 runOnUiThread {
                     scene.setAiModel(model)
-                    aiStatus.text = "✦ LOCAL DESIGN AI · SAVED FOR OFFLINE"
+                    aiStatus.text = "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН"
                 }
             } catch (_: Exception) {
-                runOnUiThread { aiStatus.text = "LOCAL DESIGN AI · BUILT-IN GENERATOR" }
+                runOnUiThread { aiStatus.text = "ЛОКАЛЬНЫЙ ИИ · ВСТРОЕННЫЙ ГЕНЕРАТОР" }
             }
         }.start()
     }
