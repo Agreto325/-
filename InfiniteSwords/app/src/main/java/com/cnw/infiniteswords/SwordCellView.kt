@@ -34,7 +34,7 @@ class SwordCellView(
     init {
         isClickable = true
         isFocusable = true
-        contentDescription = "Empty forge cell"
+        contentDescription = "Пустая ячейка кузницы"
         setOnDragListener { _, event ->
             when (event.action) {
                 DragEvent.ACTION_DRAG_STARTED ->
@@ -68,7 +68,7 @@ class SwordCellView(
     fun setSword(level: Int, isSelected: Boolean) {
         tier = level
         selected = isSelected
-        contentDescription = if (level > 0) "Sword tier $level. Drag to move or merge." else "Empty forge cell. Drop a sword here."
+        contentDescription = if (level > 0) "Меч уровня $level. Перетащи, чтобы переместить или объединить." else "Пустая ячейка кузницы. Перетащи сюда меч."
         invalidate()
     }
 
@@ -174,7 +174,7 @@ class SwordCellView(
             paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
             paint.textSize = (w*.19f).coerceAtLeast(8f)
             paint.color = Color.WHITE
-            canvas.drawText("T$tier",cx,h*.96f,paint)
+            canvas.drawText("У$tier",cx,h*.96f,paint)
             postInvalidateOnAnimation()
         } else {
             paint.textAlign = Paint.Align.CENTER
