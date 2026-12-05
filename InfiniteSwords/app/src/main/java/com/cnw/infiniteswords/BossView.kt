@@ -43,7 +43,7 @@ class BossView(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!animationPaused) post(animator)
+        resumeAnimation()
     }
 
     fun setBoss(stage: Int) { archetype = ((stage % 5) + 5) % 5; invalidate() }
@@ -272,6 +272,7 @@ class BossView(context: Context) : View(context) {
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
     override fun onDetachedFromWindow() {
+        animationPaused = true
         removeCallbacks(animator)
         super.onDetachedFromWindow()
     }
