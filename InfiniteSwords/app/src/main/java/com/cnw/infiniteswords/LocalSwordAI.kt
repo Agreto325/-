@@ -17,8 +17,9 @@ class LocalSwordAI private constructor(
     private val w1: Array<FloatArray>, private val b1: FloatArray,
     private val w2: Array<FloatArray>, private val b2: FloatArray
 ) {
-    fun design(tier: Int, seed: Int): SwordDesign {
-        val s = (seed.toLong().and(0x7fffffffL) % 1_000_000L) / 1_000_000.0
+    fun design(tier: Int, seed: Int, masteryRank: Int = 0): SwordDesign {
+        val safeSeed = seed.toLong().and(0x7fffffffL)
+        val s = (safeSeed % 1_000_000L) / 1_000_000.0
         val t = (tier.coerceIn(1, 30) / 30.0).toFloat()
         val input = floatArrayOf(t, s.toFloat(), sin(2.0 * PI * s).toFloat(), cos(2.0 * PI * s).toFloat())
         val hidden = FloatArray(b1.size) { j ->
@@ -28,11 +29,22 @@ class LocalSwordAI private constructor(
             val z = b2[j] + hidden.indices.sumOf { i -> (hidden[i] * w2[i][j]).toDouble() }
             (1.0 / (1.0 + kotlin.math.exp(-z))).toFloat()
         }
+        // The neural network proposes the base proportions. A deterministic genetic-style
+        // variation pass prevents near-identical outputs when different seeds are requested.
+        val variant = (safeSeed % 7L).toInt()
+        val rank = masteryRank.coerceAtLeast(0)
+        val bladeWidth = (.16f + out[0] * .22f) * (1f + (variant % 3) * .10f + rank * .018f)
+        val bladeLength = (2.15f + out[1] * .72f) * (1f + ((variant + 1) % 4) * .035f + rank * .012f)
+        val curve = (out[3] + (variant - 3) * .075f).coerceIn(0f, 1f)
+        val guardStyle = (out[6] + (variant % 3 - 1) * .18f).coerceIn(0f, 1f)
+        val ornament = (out[11] + rank * .055f + (variant % 2) * .08f).coerceIn(0f, 1f)
         return SwordDesign(
-            .16f + out[0] * .22f, 2.15f + out[1] * .72f, out[2], out[3],
-            .38f + out[4] * .68f, .04f + out[5] * .34f, out[6],
+            bladeWidth.coerceAtMost(.62f), bladeLength.coerceAtMost(3.65f), out[2], curve,
+            .38f + out[4] * .68f + rank * .012f, .04f + out[5] * .34f, guardStyle,
             .42f + out[7] * .48f, .11f + out[8] * .20f,
-            2 + (out[9] * 7f).toInt(), (out[10] * 10f).toInt(), out[11]
+            (2 + (out[9] * 7f).toInt() + variant % 3 + rank / 2).coerceAtMost(16),
+            (out[10] * 10f).toInt() + variant % 4 + rank.coerceAtMost(8),
+            ornament
         )
     }
 
