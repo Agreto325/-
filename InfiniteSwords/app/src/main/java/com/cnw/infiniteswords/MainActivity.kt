@@ -877,6 +877,59 @@ class MainActivity : Activity() {
         body.addView(makeButton("РЕИНКАРНИРОВАТЬ · СБРОСИТЬ ПРОГРЕСС", true).apply {
             setOnClickListener { showReincarnationConfirm() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(6) })
+
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "PERMANENT HERO SKILLS" else "ПОСТОЯННЫЕ НАВЫКИ ГЕРОЯ"
+            textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(22), 0, dp(5))
+        })
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "Unlock skills with rebirth points. Their ranks survive every reincarnation."
+                else "Открывай навыки за очки реинкарнации. Их уровни сохраняются после каждого перерождения."
+            textSize = 12f; setTextColor(Color.rgb(174,193,229)); setPadding(0, 0, 0, dp(8))
+        })
+        val skillRanks = intArrayOf(heroSkillStrike, heroSkillShield, heroSkillHeal)
+        val skillTitles = if (isEnglish) arrayOf("ARCANE STRIKE", "GUARDIAN AEGIS", "VITAL SURGE")
+            else arrayOf("ТАЙНЫЙ УДАР", "ЭГИДА ХРАНИТЕЛЯ", "ВСПЛЕСК ЖИЗНИ")
+        val skillInfo = if (isEnglish) arrayOf(
+            "Special attack: +35% skill damage per rank.",
+            "Blocks part of the next boss hit: 45% + 10% per rank.",
+            "Battle heal: restores 25% + 5% max HP per rank."
+        ) else arrayOf(
+            "Особый удар: +35% урона навыка за каждый ранг.",
+            "Защищает от следующего удара босса: 45% + 10% за ранг.",
+            "Лечение в бою: 25% + 5% от максимального ОЗ за ранг."
+        )
+        for (skill in 0..2) {
+            val cost = 3 + skillRanks[skill] * 3
+            body.addView(TextView(this).apply {
+                text = skillTitles[skill] + " · " + (if (isEnglish) "RANK " else "РАНГ ") + skillRanks[skill]
+                textSize = 14f; setTextColor(Color.rgb(255,218,145)); typeface = Typeface.DEFAULT_BOLD
+                setPadding(0, dp(11), 0, dp(3))
+            })
+            body.addView(TextView(this).apply {
+                text = skillInfo[skill]; textSize = 12f
+                setTextColor(Color.rgb(174,193,229)); setPadding(0, 0, 0, dp(5))
+            })
+            body.addView(makeButton(
+                (if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + cost + (if (isEnglish) " RP" else " ОР"),
+                skill == 0
+            ).apply {
+                isEnabled = reincarnationPoints >= cost
+                alpha = if (isEnabled) 1f else .45f
+                setOnClickListener {
+                    if (reincarnationPoints >= cost) {
+                        reincarnationPoints -= cost
+                        when (skill) { 0 -> heroSkillStrike++; 1 -> heroSkillShield++; else -> heroSkillHeal++ }
+                        saveGame()
+                        showHero()
+                    } else Toast.makeText(this@MainActivity,
+                        if (isEnglish) "Not enough rebirth points." else "Недостаточно очков реинкарнации.",
+                        Toast.LENGTH_SHORT).show()
+                }
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(3) })
+        }
+
         body.addView(TextView(this).apply {
             text = upgradeDescription(3)
             textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); setPadding(0, dp(12), 0, dp(4))
