@@ -1015,7 +1015,8 @@ class MainActivity : Activity() {
         body.addView(TextView(this).apply {
             text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
                 " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
-                "\n" + (if (isEnglish) "STRIKE " else "УРОН ") + (totalDamage() - boss.armor).coerceAtLeast(1) +
+                "\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
+                " · " + (if (isEnglish) "STRIKE " else "УРОН ") + (totalDamage() - boss.armor).coerceAtLeast(1) +
                 " · " + (if (isEnglish) "SKILLS " else "НАВЫКИ ") +
                 heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
             textSize = 13f; setTextColor(Color.rgb(173,194,232)); gravity = Gravity.CENTER
@@ -1028,7 +1029,7 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
         val strikeButton = makeButton(
-            (if (isEnglish) "✦ ARCANE STRIKE" else "✦ ТАЙНЫЙ УДАР") +
+            (if (isEnglish) "✦ ARCANE STRIKE · 25 MANA" else "✦ ТАЙНЫЙ УДАР · 25 МАНЫ") +
                 (if (strikeCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + strikeCooldown else ""),
             false
         ).apply {
@@ -1041,7 +1042,7 @@ class MainActivity : Activity() {
         }
         body.addView(strikeButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
         body.addView(makeButton(
-            (if (isEnglish) "◈ GUARDIAN AEGIS" else "◈ ЭГИДА ХРАНИТЕЛЯ") +
+            (if (isEnglish) "◈ GUARDIAN AEGIS · 20 MANA" else "◈ ЭГИДА ХРАНИТЕЛЯ · 20 МАНЫ") +
                 (if (shieldCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + shieldCooldown else ""),
             false
         ).apply {
@@ -1056,7 +1057,7 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
         body.addView(makeButton(
-            (if (isEnglish) "♥ VITAL SURGE" else "♥ ВСПЛЕСК ЖИЗНИ") +
+            (if (isEnglish) "♥ VITAL SURGE · 30 MANA" else "♥ ВСПЛЕСК ЖИЗНИ · 30 МАНЫ") +
                 (if (healCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + healCooldown else ""),
             false
         ).apply {
