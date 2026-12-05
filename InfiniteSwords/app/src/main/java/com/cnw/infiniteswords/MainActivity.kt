@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private var lastTick = System.currentTimeMillis()
     private var spawnElapsed = 0L
     private lateinit var scene: Sword3DView
+    private var localSwordAi: LocalSwordAI? = null
+    private var arsenalPreviewView: Sword3DView? = null
     private lateinit var stats: TextView
     private lateinit var boardGrid: GridLayout
     private lateinit var boardCells: Array<SwordCellView>
@@ -500,6 +502,8 @@ class MainActivity : Activity() {
             setPadding(0, dp(5), 0, dp(10))
         })
         val preview = Sword3DView(this) { selectedSwordTier }
+        arsenalPreviewView = preview
+        localSwordAi?.let { preview.setAiModel(it) }
         preview.setDesignParameters(swordEnhancements[selectedSwordTier], previewSeed)
         body.addView(preview, LinearLayout.LayoutParams(-1, dp(245)))
         val status = TextView(this).apply {
@@ -534,7 +538,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 previewSeed += 7919
                 preview.setDesignParameters(swordEnhancements[selectedSwordTier] + if (previewUpgrade) 1 else 0, previewSeed)
-                details.text = "Новый вариант создан локальным ИИ. Просмотр не расходует очки."
+                details.text = (if (previewUpgrade) "ПОСЛЕ УЛУЧШЕНИЯ\n" + swordMasteryPreviewText(selectedSwordTier) else "ТЕКУЩИЕ ХАРАКТЕРИСТИКИ\n" + swordMasteryStats(selectedSwordTier).let { "Доход: ${"%.2f".format(it.first)} зол./с · Урон: ${"%.1f".format(it.second)} за удар" }) + "\nНовый вариант создан локальным ИИ. Просмотр не расходует очки."
             }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(7) })
         val cost = swordEnhancements[selectedSwordTier] + 1
@@ -761,7 +765,10 @@ class MainActivity : Activity() {
         val modelFile = File(filesDir, "sword_design_model_v1.json")
         if (modelFile.exists()) {
             try {
-                scene.setAiModel(LocalSwordAI.fromJson(modelFile.readText()))
+                val model = LocalSwordAI.fromJson(modelFile.readText())
+                localSwordAi = model
+                scene.setAiModel(model)
+                arsenalPreviewView?.setAiModel(model)
                 aiStatus.text = "✦ ЛОКАЛЬНЫЙ ИИ · РАБОТАЕТ ОФЛАЙН"
                 return
             } catch (_: Exception) { modelFile.delete() }
@@ -777,7 +784,9 @@ class MainActivity : Activity() {
                 val model = LocalSwordAI.fromJson(modelText)
                 modelFile.writeText(modelText)
                 runOnUiThread {
+                    localSwordAi = model
                     scene.setAiModel(model)
+                    arsenalPreviewView?.setAiModel(model)
                     aiStatus.text = "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН"
                 }
             } catch (_: Exception) {
