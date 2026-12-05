@@ -969,7 +969,8 @@ class MainActivity : Activity() {
         bossAnimAttackNext = false
         body.addView(bossArt, LinearLayout.LayoutParams(-1, dp(250)))
         body.addView(TextView(this).apply {
-            text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " + boss.name
+            val displayName = if (isEnglish) arrayOf("IRON GOLEM", "ASHEN WYRM", "VOID TITAN", "ETERNAL DRAGON", "CELESTIAL DEVOURER")[bossWins % 5] else boss.name
+            text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " + displayName
             textSize = 16f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(10), 0, dp(5))
         })
