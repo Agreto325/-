@@ -424,7 +424,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Недостаточно золота.", Toast.LENGTH_SHORT).show()
             return
         }
-        coins -= cost
+        coins -= cost.toDouble()
         val empty = board.indices.filter { board[it] == 0 }
         board[empty.random()] = level
         refreshUi(); saveGame()
@@ -569,7 +569,7 @@ class MainActivity : Activity() {
             return
         }
         val cost = upgradeCost(level, kind + 1)
-        if (coins < cost) {
+        if (coins < cost.toDouble()) {
             Toast.makeText(this, "Недостаточно золота.", Toast.LENGTH_SHORT).show()
             return
         }
