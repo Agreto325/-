@@ -251,7 +251,7 @@ class MainActivity : Activity() {
             "НАГРАДА ЗА БОССА" to "BOSS REWARD",
             "ВОЗРОЖДЕНИЕ ЗАВЕРШЕНО" to "REBIRTH COMPLETE",
             "МЕЧ ОБЪЕДИНЁН" to "SWORDS MERGED",
-            "БЕССМЕРТИЕ" to "IMMORTALITY"
+            "БЕССМЕРТИЕ" to "IMMORTALITY",
             "Скорость уже достигла предела" to "Spawn speed is already at its limit",
             "Перед покупкой можно увидеть точный эффект каждого уровня." to "See the exact effect of each upgrade before purchasing.",
             "ГЕРОЙ" to "HERO",
