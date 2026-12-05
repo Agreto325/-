@@ -51,11 +51,8 @@ class MainActivity : Activity() {
     private var selectedSwordTier = 1
     private var previewUpgrade = false
     private var previewSeed = 104729
-    private var lastSceneTier = -1
-    private var lastSceneRank = -1
     private var lastTick = System.currentTimeMillis()
     private var spawnElapsed = 0L
-    private lateinit var scene: Sword3DView
     private var localSwordAi: LocalSwordAI? = null
     private var arsenalPreviewView: Sword3DView? = null
     private lateinit var stats: TextView
@@ -158,8 +155,6 @@ class MainActivity : Activity() {
         heroInfo.addView(heroHpBar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(5) })
         heroPanel.addView(heroInfo, LinearLayout.LayoutParams(0,-2,1f))
         root.addView(heroPanel, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(5); bottomMargin = dp(5) })
-        scene = Sword3DView(this) { highestLevel() }
-        root.addView(scene, LinearLayout.LayoutParams(-1, dp(145)))
         info = TextView(this).apply {
             textSize = 11f; setTextColor(Color.rgb(183, 199, 235)); gravity = Gravity.CENTER
             setPadding(2, 5, 2, 5)
@@ -509,14 +504,6 @@ class MainActivity : Activity() {
             val cell = boardCells[i]
             cell.setSword(tier, i == selected, if (tier > 0) swordEnhancements[tier.coerceAtMost(30)] else 0, i * 7919 + tier * 104729)
         }
-        val sceneTier = highestLevel()
-        val sceneRank = masteryRanks(sceneTier)
-        if (sceneTier != lastSceneTier || sceneRank != lastSceneRank) {
-            lastSceneTier = sceneTier
-            lastSceneRank = sceneRank
-            scene.setDesignParameters(sceneRank, 104729 + sceneTier * 7919)
-        }
-        scene.invalidate()
     }
 
 
@@ -577,13 +564,11 @@ class MainActivity : Activity() {
 
     private fun showForgeScreen() {
         if (!::forgeScreen.isInitialized) return
-        if (::scene.isInitialized) scene.onResume()
         setContentView(forgeScreen)
         refreshUi()
     }
 
     private fun showPage(body: LinearLayout, selectedTab: Int = 0) {
-        if (::scene.isInitialized) scene.onPause()
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             addView(body)
@@ -644,27 +629,55 @@ class MainActivity : Activity() {
     }
 
     private fun showUpgrades() {
-        val body = page("УЛУЧШЕНИЯ", "Перед покупкой можно увидеть точный эффект каждого уровня.")
+        val body = page("УЛУЧШЕНИЯ", "Компактная панель развития · покупка за золото.")
         val levels = intArrayOf(speedLevel, damageLevel, incomeLevel, heroVitalityLevel, heroPowerLevel)
         val names = arrayOf("СКОРОСТЬ ПОЯВЛЕНИЯ", "УРОН МЕЧЕЙ", "ПАССИВНЫЙ ДОХОД", "ЖИВУЧЕСТЬ ГЕРОЯ", "СИЛА ГЕРОЯ")
+        val shortInfo = arrayOf(
+            "Чаще появляются новые мечи",
+            "Увеличивает урон всего оружия",
+            "Больше золота каждую секунду",
+            "Больше здоровья и регенерации",
+            "Усиливает атаки героя"
+        )
         for (index in names.indices) {
-            body.addView(TextView(this).apply {
-                text = names[index] + " · УРОВЕНЬ " + levels[index]
-                textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-                setPadding(0, dp(13), 0, dp(5))
-            })
-            body.addView(TextView(this).apply {
-                text = upgradeDescription(index)
-                textSize = 12f; setTextColor(Color.rgb(174, 193, 229))
-                setPadding(dp(2), dp(2), dp(2), dp(6))
-            })
             val cost = upgradeCost(levels[index], index + 1)
             val capped = index == 0 && spawnIntervalMs() <= 9000L
-            val button = makeButton(if (capped) "МАКСИМАЛЬНЫЙ УРОВЕНЬ" else "УЛУЧШИТЬ · $cost ЗОЛОТА", false)
-            button.isEnabled = !capped && coins >= cost
-            button.alpha = if (button.isEnabled) 1f else .45f
-            button.setOnClickListener { buyUpgrade(index); showUpgrades() }
-            body.addView(button, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(3) })
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(11), dp(7), dp(8), dp(7))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(17, 27, 54))
+                    cornerRadius = dp(13).toFloat()
+                    setStroke(dp(1), Color.rgb(38, 58, 91))
+                }
+            }
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            details.addView(TextView(this).apply {
+                text = names[index]
+                textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            })
+            details.addView(TextView(this).apply {
+                text = "УР. ${levels[index]}  ·  ${shortInfo[index]}"
+                textSize = 10f; setTextColor(Color.rgb(158, 181, 220))
+                maxLines = 2
+            })
+            details.addView(TextView(this).apply {
+                text = upgradeDescription(index)
+                textSize = 9f; setTextColor(Color.rgb(118, 207, 255))
+                maxLines = 2
+            })
+            card.addView(details, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+            val button = makeButton(if (capped) "MAX" else "$cost ЗОЛ.", index == 1).apply {
+                textSize = 10f
+                isEnabled = !capped && coins >= cost
+                alpha = if (isEnabled) 1f else .45f
+                setOnClickListener { buyUpgrade(index); showUpgrades() }
+            }
+            card.addView(button, LinearLayout.LayoutParams(dp(104), dp(43)))
+            body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(5)
+            })
         }
         showPage(body, 1)
     }
@@ -993,7 +1006,7 @@ class MainActivity : Activity() {
         }
         bossAnimHitNext = false
         bossAnimAttackNext = false
-        body.addView(bossArt, LinearLayout.LayoutParams(-1, dp(250)))
+        body.addView(bossArt, LinearLayout.LayoutParams(-1, dp(260)))
         body.addView(TextView(this).apply {
             val displayName = if (isEnglish) arrayOf("IRON GOLEM", "ASHEN WYRM", "VOID TITAN", "ETERNAL DRAGON", "CELESTIAL DEVOURER")[bossWins % 5] else boss.name
             text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " + displayName
@@ -1300,14 +1313,12 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(tick)
-        if (::scene.isInitialized) scene.onPause()
         saveGame()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::scene.isInitialized) scene.onResume()
         if (::stats.isInitialized) {
             lastTick = System.currentTimeMillis()
             handler.removeCallbacks(tick)
