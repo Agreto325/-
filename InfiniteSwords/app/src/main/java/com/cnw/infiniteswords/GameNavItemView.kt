@@ -79,7 +79,8 @@ class GameNavItemView(
             1 -> drawShop(c)
             2 -> drawArsenal(c)
             3 -> drawHero(c)
-            else -> drawBoss(c)
+            4 -> drawBoss(c)
+            else -> drawSettings(c)
         }
     }
 
@@ -181,6 +182,22 @@ class GameNavItemView(
         c.drawRect(-11f,-8f,11f,-5f,p)
         p.color=0xFF26344C.toInt()
         c.drawCircle(-4f,-5f,1.7f,p); c.drawCircle(4f,-5f,1.7f,p)
+    }
+
+    private fun drawSettings(c: Canvas) {
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 4f
+        p.strokeCap = Paint.Cap.ROUND
+        p.color = 0xFFB8C9E8.toInt()
+        c.drawCircle(0f, 0f, 16f, p)
+        c.drawCircle(0f, 0f, 6f, p)
+        p.style = Paint.Style.FILL
+        for (i in 0 until 8) {
+            c.save()
+            c.rotate(i * 45f)
+            c.drawRoundRect(RectF(-4f, -27f, 4f, -12f), 2f, 2f, p)
+            c.restore()
+        }
     }
 
     private fun drawBoss(c: Canvas) {
