@@ -108,13 +108,13 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(9, 12, 29)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(7), dp(12), dp(8))
+            setPadding(dp(if (screenHeight < 700) 8 else 12), dp(5), dp(if (screenHeight < 700) 8 else 12), dp(5))
             setBackgroundColor(Color.rgb(9, 12, 29))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
             text = if (isEnglish) "INFINITE SWORDS 3D" else "БЕСКОНЕЧНЫЕ МЕЧИ 3D"
-            textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            textSize = if (screenWidth < 360) 17f else 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD); letterSpacing = .05f
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         header.addView(makeButton("⚙", false).apply {
@@ -170,11 +170,15 @@ class MainActivity : Activity() {
             rowCount = 5; columnCount = 5; alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
         }
+        val screenWidth = resources.configuration.screenWidthDp
+        val screenHeight = resources.configuration.screenHeightDp
+        val cellSize = ((screenWidth - 44) / 5 - 4).coerceIn(42, 82)
         boardCells = Array(25) { index ->
             SwordCellView(this, { onCellTap(index) }, { source -> onCellDrop(source, index) }).also { cell ->
                 cell.id = index
                 boardGrid.addView(cell, GridLayout.LayoutParams().apply {
-                    width = 0; height = dp(((resources.configuration.screenWidthDp - 52) / 5).coerceIn(48, 76))
+                    width = 0
+                    height = dp(cellSize)
                     columnSpec = GridLayout.spec(index % 5, 1f)
                     rowSpec = GridLayout.spec(index / 5, 1f)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -509,12 +513,12 @@ class MainActivity : Activity() {
     private fun page(title: String, subtitle: String): LinearLayout {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setPadding(dp(if (resources.configuration.screenWidthDp < 360) 12 else 18), dp(if (resources.configuration.screenHeightDp < 700) 10 else 18), dp(if (resources.configuration.screenWidthDp < 360) 12 else 18), dp(12))
             setBackgroundColor(Color.rgb(9, 12, 29))
         }
         body.addView(TextView(this).apply {
             text = translateText(title)
-            textSize = 23f
+            textSize = if (resources.configuration.screenWidthDp < 360) 20f else 23f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -875,7 +879,7 @@ class MainActivity : Activity() {
         val body = page("ГЕРОЙ", "Твой воин становится сильнее после каждой победы над боссом.")
         val portrait = HeroView(this)
         portrait.setHealth(heroHp.toFloat() / heroMaxHp())
-        body.addView(portrait, LinearLayout.LayoutParams(-1, dp(210)))
+        body.addView(portrait, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.25f).toInt().coerceIn(145, 210))))
         body.addView(TextView(this).apply {
             text = "УРОВЕНЬ " + heroLevel + "     " + heroHp + " / " + heroMaxHp() + " ОЗ"
             textSize = 18f
@@ -1005,7 +1009,7 @@ class MainActivity : Activity() {
         }
         bossAnimHitNext = false
         bossAnimAttackNext = false
-        body.addView(bossArt, LinearLayout.LayoutParams(-1, dp(260)))
+        body.addView(bossArt, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.31f).toInt().coerceIn(180, 260))))
         body.addView(TextView(this).apply {
             val displayName = if (isEnglish) arrayOf("IRON GOLEM", "ASHEN WYRM", "VOID TITAN", "ETERNAL DRAGON", "CELESTIAL DEVOURER")[bossWins % 5] else boss.name
             text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " + displayName
