@@ -949,56 +949,130 @@ class MainActivity : Activity() {
 
     private fun showBoss() {
         val boss = bossFor(bossWins)
-        val scaledReward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
+        val reward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
         if (bossHpLeft < 0 || bossHpLeft > boss.hp) bossHpLeft = boss.hp
         val body = page("АРЕНА БОССОВ", "Сражайся с боссом, выживай и забирай награду.")
-        body.addView(BossView(this), LinearLayout.LayoutParams(-1, dp(250)))
-        val hp = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = boss.hp
-            progress = bossHpLeft
+        val bossArt = BossView(this).apply { setBoss(bossWins) }
+        body.addView(bossArt, LinearLayout.LayoutParams(-1, dp(250)))
+        body.addView(TextView(this).apply {
+            text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " + boss.name
+            textSize = 16f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(10), 0, dp(5))
+        })
+        val hpBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = boss.hp; progress = bossHpLeft
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 91, 112))
         }
         body.addView(TextView(this).apply {
-            text = boss.name + "  ·  " + bossHpLeft + " / " + boss.hp + " ОЗ\nБРОНЯ " + boss.armor + "  ·  НАГРАДА " + scaledReward + " ЗОЛОТА"
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(8))
+            text = bossHpLeft.toString() + " / " + boss.hp + (if (isEnglish) " HP" else " ОЗ") +
+                " · " + (if (isEnglish) "ARMOR " else "БРОНЯ ") + boss.armor +
+                " · " + (if (isEnglish) "REWARD " else "НАГРАДА ") + reward
+            textSize = 12f; setTextColor(Color.rgb(220,225,242)); gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(6))
         })
-        body.addView(hp, LinearLayout.LayoutParams(-1, dp(12)))
+        body.addView(hpBar, LinearLayout.LayoutParams(-1, dp(12)))
         body.addView(TextView(this).apply {
-            text = "УРОВЕНЬ ГЕРОЯ " + heroLevel + "  ·  ОЗ " + heroHp + "/" + heroMaxHp() +
-                "\nУРОН ЗА УДАР " + (totalDamage() - boss.armor).coerceAtLeast(1)
-            textSize = 13f
-            setTextColor(Color.rgb(173, 194, 232))
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(12))
+            text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
+                " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
+                "\n" + (if (isEnglish) "STRIKE " else "УРОН ") + (totalDamage() - boss.armor).coerceAtLeast(1) +
+                " · " + (if (isEnglish) "SKILLS " else "НАВЫКИ ") +
+                heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
+            textSize = 13f; setTextColor(Color.rgb(173,194,232)); gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(8))
         })
-        body.addView(makeButton("МАГИЧЕСКИЙ УДАР", true).apply {
+        body.addView(makeButton(if (isEnglish) "⚔ QUICK STRIKE" else "⚔ БЫСТРЫЙ УДАР", true).apply {
             setOnClickListener {
-                heroView.playAttack()
-                bossHpLeft = (bossHpLeft - (totalDamage() - boss.armor).coerceAtLeast(1)).coerceAtLeast(0)
-                if (bossHpLeft > 0) {
-                    val incoming = (3.0 + bossWins * 1.0 - heroPowerLevel * 1.5).roundToInt().coerceAtLeast(2)
-                    heroHp = (heroHp - incoming).coerceAtLeast(0)
-                    if (heroHp == 0) {
-                        heroHp = (heroMaxHp() / 2).coerceAtLeast(1)
-                        Toast.makeText(this@MainActivity, "ГЕРОЙ ОТСТУПИЛ, НО УРОН БОССУ СОХРАНЁН", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                if (bossHpLeft == 0) {
-                    coins += scaledReward
-                    awardBossExperience(bossWins)
-                    bossWins++
-                    bossHpLeft = -1
-                    Toast.makeText(this@MainActivity, "НАГРАДА ЗА БОССА · " + scaledReward + " ЗОЛОТА", Toast.LENGTH_LONG).show()
-                }
-                refreshUi()
-                saveGame()
+                bossArt.playHit()
+                resolveHeroAction(boss, bossArt, 1.0)
                 showBoss()
             }
-        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(12) })
+        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
+        val strikeButton = makeButton(
+            (if (isEnglish) "✦ ARCANE STRIKE" else "✦ ТАЙНЫЙ УДАР") +
+                (if (strikeCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + strikeCooldown else ""),
+            false
+        ).apply {
+            isEnabled = heroSkillStrike > 0 && strikeCooldown == 0
+            alpha = if (isEnabled) 1f else .42f
+            setOnClickListener {
+                bossArt.playHit()
+                resolveHeroAction(boss, bossArt, 2.0 + heroSkillStrike * .35, 3)
+                showBoss()
+            }
+        }
+        body.addView(strikeButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        body.addView(makeButton(
+            (if (isEnglish) "◈ GUARDIAN AEGIS" else "◈ ЭГИДА ХРАНИТЕЛЯ") +
+                (if (shieldCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + shieldCooldown else ""),
+            false
+        ).apply {
+            isEnabled = heroSkillShield > 0 && shieldCooldown == 0
+            alpha = if (isEnabled) 1f else .42f
+            setOnClickListener {
+                shieldCharges = 1
+                shieldCooldown = 4
+                resolveHeroAction(boss, bossArt, 0.0)
+                showBoss()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        body.addView(makeButton(
+            (if (isEnglish) "♥ VITAL SURGE" else "♥ ВСПЛЕСК ЖИЗНИ") +
+                (if (healCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + healCooldown else ""),
+            false
+        ).apply {
+            isEnabled = heroSkillHeal > 0 && healCooldown == 0
+            alpha = if (isEnabled) 1f else .42f
+            setOnClickListener {
+                val heal = (heroMaxHp() * (.25 + heroSkillHeal * .05)).roundToInt()
+                heroHp = (heroHp + heal).coerceAtMost(heroMaxHp())
+                healCooldown = 4
+                resolveHeroAction(boss, bossArt, 0.0)
+                showBoss()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        body.addView(TextView(this).apply {
+            text = if (isEnglish)
+                "Unlock skills in Hero. Cooldowns are measured in turns. Victory grants gold and hero XP."
+            else "Открывай навыки в меню героя. Перезарядка считается ходами. Победа даёт золото и опыт героя."
+            textSize = 11f; setTextColor(Color.rgb(145,164,203)); gravity = Gravity.CENTER
+            setPadding(dp(6), dp(10), dp(6), dp(6))
+        })
         showPage(body, 4)
+    }
+
+    private fun resolveHeroAction(boss: Boss, bossArt: BossView, multiplier: Double, cooldown: Int = 0) {
+        if (multiplier > 0.0) {
+            val damage = ((totalDamage() * multiplier).roundToInt() - boss.armor).coerceAtLeast(1)
+            bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
+        }
+        if (bossHpLeft > 0) {
+            bossArt.playAttack()
+            var incoming = (8.0 + bossWins * 1.35 + boss.armor * .25).roundToInt().coerceAtLeast(3)
+            if (shieldCharges > 0) {
+                val reduction = (.45 + heroSkillShield * .10).coerceAtMost(.9)
+                incoming = (incoming * (1.0 - reduction)).roundToInt()
+                shieldCharges--
+            }
+            heroHp = (heroHp - incoming).coerceAtLeast(0)
+            if (heroHp == 0) {
+                heroHp = (heroMaxHp() * .4).roundToInt().coerceAtLeast(1)
+                Toast.makeText(this, if (isEnglish) "Hero retreats. Boss damage is preserved." else "Герой отступил. Урон босса сохранён.", Toast.LENGTH_SHORT).show()
+            }
+            if (strikeCooldown > 0) strikeCooldown--
+            if (shieldCooldown > 0) shieldCooldown--
+            if (healCooldown > 0) healCooldown--
+            if (cooldown > 0) strikeCooldown = cooldown
+        }
+        if (bossHpLeft == 0) {
+            coins += (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0)
+            awardBossExperience(bossWins)
+            bossWins++
+            bossHpLeft = -1
+            shieldCharges = 0
+            Toast.makeText(this, if (isEnglish) "BOSS DEFEATED · REWARDS CLAIMED" else "БОСС ПОБЕЖДЁН · НАГРАДА ПОЛУЧЕНА", Toast.LENGTH_LONG).show()
+        }
+        refreshUi()
+        saveGame()
     }
 
     private fun loadLocalAiModel() {
