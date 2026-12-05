@@ -81,7 +81,7 @@ class MainActivity : Activity() {
     private fun bossFor(index: Int): Boss {
         val stage = index.coerceAtLeast(0)
         val hp = (120.0 * 2.0.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
-        val armor = (3.0 + stage * 5.0 + stage * stage * 0.5).coerceAtMost(1_000_000.0).roundToInt()
+        val armor = (3.0 + stage * 2.0 + stage * stage * 0.25).coerceAtMost(1_000_000.0).roundToInt()
         val reward = (100.0 * 1.9.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
         return Boss(bossNames[stage % bossNames.size], hp, armor, reward)
     }
@@ -229,7 +229,7 @@ class MainActivity : Activity() {
     private fun spawnIntervalMs(): Long = (30000L * .88.pow(speedLevel)).toLong().coerceAtLeast(9000L)
     private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceIn(0, 30)
     // Higher tiers cost more per unit of income, so merging remains worthwhile.
-    private fun swordCost(level: Int): Int = (20.0 * 2.55.pow((level - 1).coerceAtMost(29))).coerceAtMost(2_000_000_000.0).roundToInt()
+    private fun swordCost(level: Int): Long = (20.0 * 2.55.pow((level - 1).coerceAtMost(29))).coerceAtMost(9_000_000_000_000_000.0).roundToLong()
 
     private fun onCellTap(index: Int) {
         if (selected < 0) {
@@ -420,7 +420,7 @@ class MainActivity : Activity() {
             return
         }
         val cost = swordCost(level)
-        if (coins < cost) {
+        if (coins < cost.toDouble()) {
             Toast.makeText(this, "Недостаточно золота.", Toast.LENGTH_SHORT).show()
             return
         }
@@ -556,10 +556,10 @@ class MainActivity : Activity() {
         showPage(body, 2)
     }
 
-    private fun upgradeCost(level: Int, kind: Int): Int {
+    private fun upgradeCost(level: Int, kind: Int): Long {
         val base = when (kind) { 1 -> 150; 2 -> 180; 3 -> 140; 4 -> 165; else -> 195 }
         return (base * (level + 1.0).pow(2.0) * 1.12.pow(level.toDouble()))
-            .coerceAtMost(1_000_000_000.0).roundToInt()
+            .coerceAtMost(9_000_000_000_000_000.0).roundToLong()
     }
 
     private fun buyUpgrade(kind: Int) {
@@ -573,7 +573,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Недостаточно золота.", Toast.LENGTH_SHORT).show()
             return
         }
-        coins -= cost
+        coins -= cost.toDouble()
         when (kind) { 0 -> speedLevel++; 1 -> damageLevel++; 2 -> incomeLevel++; 3 -> { heroVitalityLevel++; heroHp += 25 }; else -> heroPowerLevel++ }
         refreshUi(); saveGame()
         Toast.makeText(this, "УЛУЧШЕНИЕ КУПЛЕНО", Toast.LENGTH_SHORT).show()
@@ -716,9 +716,12 @@ class MainActivity : Activity() {
                 heroView.playAttack()
                 bossHpLeft = (bossHpLeft - (totalDamage() - boss.armor).coerceAtLeast(1)).coerceAtLeast(0)
                 if (bossHpLeft > 0) {
-                    val incoming = (boss.hp / 18 - heroPowerLevel * 2).coerceAtLeast(3)
+                    val incoming = (3.0 + bossWins * 1.0 - heroPowerLevel * 1.5).roundToInt().coerceAtLeast(2)
                     heroHp = (heroHp - incoming).coerceAtLeast(0)
-                    if (heroHp == 0) { heroHp = heroMaxHp() / 2; bossHpLeft = boss.hp }
+                    if (heroHp == 0) {
+                        heroHp = (heroMaxHp() / 2).coerceAtLeast(1)
+                        Toast.makeText(this@MainActivity, "ГЕРОЙ ОТСТУПИЛ, НО УРОН БОССУ СОХРАНЁН", Toast.LENGTH_SHORT).show()
+                    }
                 }
                 if (bossHpLeft == 0) {
                     coins += scaledReward
@@ -768,7 +771,8 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
         prefs.edit()
             .putString("board", board.indices.filter { board[it] > 0 }.joinToString(",") { i -> "$i:${board[i]}" })
-            .putLong("coinsMilli", (coins * 1000).toLong())
+            .putLong("coinsMilli", (coins * 1000).coerceAtMost(Long.MAX_VALUE.toDouble()).toLong())
+            .putString("coinsExact", coins.toString())
             .putInt("shards", shards)
             .putInt("reincarnationPoints", reincarnationPoints)
             .putLong("reincarnationMultiplierMilli", (reincarnationMultiplier * 1000.0).toLong())
@@ -786,7 +790,7 @@ class MainActivity : Activity() {
 
     private fun loadGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
-        coins = prefs.getLong("coinsMilli", 40000L) / 1000.0
+        coins = prefs.getString("coinsExact", null)?.toDoubleOrNull() ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
         shards = prefs.getInt("shards", 0)
         reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceAtLeast(0)
         reincarnationMultiplier = (prefs.getLong("reincarnationMultiplierMilli", 1000L) / 1000.0).coerceAtLeast(1.0)
