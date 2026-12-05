@@ -75,7 +75,8 @@ class BossView(context: Context) : View(context) {
         canvas.drawCircle(cx, h*.51f+bob, h*.34f, p)
         p.alpha = 255
         canvas.save()
-        canvas.translate(cx, bob + if (attackMotion > 0f) -h*.025f else 0f)
+        canvas.translate(cx, h * .5f + bob + if (attackMotion > 0f) -h*.025f else 0f)
+        canvas.scale(.88f, .88f)
         when (archetype) {
             0 -> drawIronGolem(canvas, w, h, body, dark, glow, t)
             1 -> drawAshWyrm(canvas, w, h, body, dark, glow, t)
