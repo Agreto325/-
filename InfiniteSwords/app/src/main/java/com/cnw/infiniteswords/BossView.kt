@@ -40,7 +40,7 @@ class BossView(context: Context) : View(context) {
         if (w <= 0f || h <= 0f) return
         val t = frame * .045f
         val bob = sin(t).toFloat() * h * .012f
-        val lunge = (1f - attackMotion) * attackDirection * w * .045f
+        val lunge = sin((1f - attackMotion) * 3.14159f) * attackDirection * w * .055f
         val glow = when (archetype) {
             0 -> 0xFFB88A58.toInt()
             1 -> 0xFF63D8C8.toInt()
