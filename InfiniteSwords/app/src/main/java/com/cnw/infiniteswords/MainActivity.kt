@@ -17,7 +17,8 @@ import kotlin.math.*
 import kotlin.random.Random
 
 class MainActivity : Activity() {
-    private val board = IntArray(49)
+    private val board = IntArray(25)
+    private var isEnglish = false
     private var coins = 40.0
     private var shards = 0
     private var reincarnationPoints = 0
@@ -98,11 +99,16 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(7), dp(12), dp(8))
             setBackgroundColor(Color.rgb(9, 12, 29))
         }
-        root.addView(TextView(this).apply {
-            text = "БЕСКОНЕЧНЫЕ МЕЧИ 3D"; textSize = 22f; setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            letterSpacing = .1f
-        }, LinearLayout.LayoutParams(-1, dp(42)))
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
+            text = if (isEnglish) "INFINITE SWORDS 3D" else "БЕСКОНЕЧНЫЕ МЕЧИ 3D"
+            textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD); letterSpacing = .05f
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        header.addView(makeButton("⚙", false).apply {
+            textSize = 20f; setOnClickListener { showSettings() }
+        }, LinearLayout.LayoutParams(dp(48), dp(42)))
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(44)))
         stats = TextView(this).apply {
             textSize = 13f; setTextColor(Color.rgb(184, 199, 235)); gravity = Gravity.CENTER
             setPadding(0, 3, 0, 5)
@@ -145,22 +151,22 @@ class MainActivity : Activity() {
         }
         root.addView(info, LinearLayout.LayoutParams(-1, -2))
         val boardTitle = TextView(this).apply {
-            text = "ПОЛЕ КУЗНИ · 7 × 7"; textSize = 13f; setTextColor(Color.WHITE)
+            text = if (isEnglish) "FORGE BOARD · 5 × 5" else "ПОЛЕ КУЗНИ · 5 × 5"; textSize = 13f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(7), 0, dp(6))
         }
         root.addView(boardTitle, LinearLayout.LayoutParams(-1, -2))
         boardGrid = GridLayout(this).apply {
-            rowCount = 7; columnCount = 7; alignmentMode = GridLayout.ALIGN_BOUNDS
+            rowCount = 5; columnCount = 5; alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
         }
-        boardCells = Array(49) { index ->
+        boardCells = Array(25) { index ->
             SwordCellView(this, { onCellTap(index) }, { source -> onCellDrop(source, index) }).also { cell ->
                 cell.id = index
                 boardGrid.addView(cell, GridLayout.LayoutParams().apply {
-                    width = 0; height = dp(((resources.configuration.screenWidthDp - 52) / 7).coerceIn(30, 58))
-                    columnSpec = GridLayout.spec(index % 7, 1f)
-                    rowSpec = GridLayout.spec(index / 7, 1f)
+                    width = 0; height = dp(((resources.configuration.screenWidthDp - 52) / 5).coerceIn(48, 76))
+                    columnSpec = GridLayout.spec(index % 5, 1f)
+                    rowSpec = GridLayout.spec(index / 5, 1f)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
             }
@@ -304,14 +310,14 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::stats.isInitialized) return
-        stats.text = "◆ ${coins.toLong()} зол.  ·  +${"%.1f".format(passiveIncome())} зол./с   ✧ $shards оск.   ⚔ ${swordCount()}/49   ×${"%.2f".format(reincarnationMultiplier)}   ОР $reincarnationPoints"
+        stats.text = "◆ ${coins.toLong()} зол.  ·  +${"%.1f".format(passiveIncome())} зол./с   ✧ $shards оск.   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   ОР $reincarnationPoints"
         heroStats.text = "ГЕРОЙ · УРОВЕНЬ $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
         heroXpText.text = "ОПЫТ  $heroXp / ${xpForNextLevel()}  ·  СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
         heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
         heroHpBar.max = heroMaxHp(); heroHpBar.progress = heroHp
         heroView.setHealth(heroHp.toFloat() / heroMaxHp())
         info.text = "МАКС. УРОВЕНЬ ${highestLevel()}  ·  ПОЯВЛЕНИЕ: ${(highestLevel() - 5).coerceAtLeast(1)}  ·  МАГАЗИН ДО: ${shopMaxLevel()}  ·  СЛЕД. МЕЧ ЧЕРЕЗ ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)} с"
-        for (i in 0 until 49) {
+        for (i in board.indices) {
             val tier = board[i]
             val cell = boardCells[i]
             cell.setSword(tier, i == selected, if (tier > 0) swordEnhancements[tier.coerceAtMost(30)] else 0, i * 7919 + tier * 104729)
@@ -363,7 +369,7 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(5), dp(5), dp(7))
             setBackgroundColor(Color.rgb(12, 19, 38))
         }
-        val labels = arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ")
+        val labels = if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ")
         for (index in labels.indices) {
             dock.addView(GameNavItemView(this, index, labels[index], index == selectedTab) {
                 when (index) {
@@ -615,8 +621,8 @@ class MainActivity : Activity() {
         reincarnationPoints += earned
         reincarnationMultiplier += earned * 0.05
         board.fill(0)
-        board[23] = 1
-        board[24] = 1
+        board[12] = 1
+        board[13] = 1
         coins = 40.0
         shards = 0
         incomeLevel = 0
@@ -813,11 +819,14 @@ class MainActivity : Activity() {
             .putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
             .putString("swordEnhancements", swordEnhancements.joinToString(","))
             .putLong("spawnElapsed", spawnElapsed)
+            .putInt("boardSize", 5)
+            .putBoolean("isEnglish", isEnglish)
             .apply()
     }
 
     private fun loadGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
+        isEnglish = prefs.getBoolean("isEnglish", false)
         coins = prefs.getString("coinsExact", null)?.toDoubleOrNull() ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
         shards = prefs.getInt("shards", 0)
         reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceAtLeast(0)
@@ -838,13 +847,25 @@ class MainActivity : Activity() {
         spawnElapsed = prefs.getLong("spawnElapsed", 0L)
         val saved = prefs.getString("board", null)
         if (saved == null) {
-            board[23] = 1; board[24] = 1
-        } else saved.split(",").forEach { token ->
-            val p = token.split(":")
-            if (p.size == 2) {
-                val index = p[0].toIntOrNull(); val tier = p[1].toIntOrNull()
-                if (index != null && index in 0..48 && tier != null && tier > 0) board[index] = tier
+            board[12] = 1; board[13] = 1
+        } else {
+            val previousSize = prefs.getInt("boardSize", 7)
+            saved.split(",").forEach { token ->
+                val p = token.split(":")
+                if (p.size == 2) {
+                    val oldIndex = p[0].toIntOrNull()
+                    val tier = p[1].toIntOrNull()
+                    if (oldIndex != null && tier != null && tier > 0) {
+                        val newIndex = if (previousSize == 7) {
+                            val oldRow = oldIndex / 7
+                            val oldCol = oldIndex % 7
+                            if (oldRow in 1..5 && oldCol in 1..5) (oldRow - 1) * 5 + (oldCol - 1) else -1
+                        } else oldIndex
+                        if (newIndex in board.indices) board[newIndex] = tier
+                    }
+                }
             }
+            if (board.none { it > 0 }) { board[12] = 1; board[13] = 1 }
         }
     }
 
