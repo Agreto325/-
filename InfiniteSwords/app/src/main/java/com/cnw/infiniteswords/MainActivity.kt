@@ -37,6 +37,8 @@ class MainActivity : Activity() {
     private var selectedSwordTier = 1
     private var previewUpgrade = false
     private var previewSeed = 104729
+    private var lastSceneTier = -1
+    private var lastSceneRank = -1
     private var lastTick = System.currentTimeMillis()
     private var spawnElapsed = 0L
     private lateinit var scene: Sword3DView
@@ -300,7 +302,7 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::stats.isInitialized) return
-        stats.text = "◆ ${coins.toLong()}  ·  +${"%.1f".format(passiveIncome())}/s   ✧ $shards   ⚔ ${swordCount()}/49   ×${"%.2f".format(reincarnationMultiplier)}   RP $reincarnationPoints"
+        stats.text = "◆ ${coins.toLong()} зол.  ·  +${"%.1f".format(passiveIncome())} зол./с   ✧ $shards оск.   ⚔ ${swordCount()}/49   ×${"%.2f".format(reincarnationMultiplier)}   ОР $reincarnationPoints"
         heroStats.text = "ГЕРОЙ · УРОВЕНЬ $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
         heroXpText.text = "ОПЫТ  $heroXp / ${xpForNextLevel()}  ·  СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
         heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
@@ -310,7 +312,14 @@ class MainActivity : Activity() {
         for (i in 0 until 49) {
             val tier = board[i]
             val cell = boardCells[i]
-            cell.setSword(tier, i == selected)
+            cell.setSword(tier, i == selected, if (tier > 0) swordEnhancements[tier.coerceAtMost(30)] else 0, i * 7919 + tier * 104729)
+        }
+        val sceneTier = highestLevel()
+        val sceneRank = masteryRanks(sceneTier)
+        if (sceneTier != lastSceneTier || sceneRank != lastSceneRank) {
+            lastSceneTier = sceneTier
+            lastSceneRank = sceneRank
+            scene.setDesignParameters(sceneRank, 104729 + sceneTier * 7919)
         }
         scene.invalidate()
     }
@@ -555,9 +564,13 @@ class MainActivity : Activity() {
 
     private fun buyUpgrade(kind: Int) {
         val level = when (kind) { 0 -> speedLevel; 1 -> damageLevel; 2 -> incomeLevel; 3 -> heroVitalityLevel; else -> heroPowerLevel }
+        if (kind == 0 && spawnIntervalMs() <= 9000L) {
+            Toast.makeText(this, "Скорость появления уже максимальная.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val cost = upgradeCost(level, kind + 1)
         if (coins < cost) {
-            Toast.makeText(this, "Not enough coins.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Недостаточно золота.", Toast.LENGTH_SHORT).show()
             return
         }
         coins -= cost
@@ -654,9 +667,17 @@ class MainActivity : Activity() {
         body.addView(makeButton("РЕИНКАРНИРОВАТЬ · СБРОСИТЬ ПРОГРЕСС", true).apply {
             setOnClickListener { showReincarnationConfirm() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(6) })
+        body.addView(TextView(this).apply {
+            text = upgradeDescription(3)
+            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); setPadding(0, dp(12), 0, dp(4))
+        })
         body.addView(makeButton("ЖИВУЧЕСТЬ · УР. " + heroVitalityLevel + " · " + upgradeCost(heroVitalityLevel,4) + " ЗОЛОТА", false).apply {
             setOnClickListener { buyUpgrade(3); showHero() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(16) })
+        body.addView(TextView(this).apply {
+            text = upgradeDescription(4)
+            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); setPadding(0, dp(12), 0, dp(4))
+        })
         body.addView(makeButton("СИЛА · УР. " + heroPowerLevel + " · " + upgradeCost(heroPowerLevel,5) + " ЗОЛОТА", true).apply {
             setOnClickListener { buyUpgrade(4); showHero() }
         }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
@@ -683,8 +704,8 @@ class MainActivity : Activity() {
         })
         body.addView(hp, LinearLayout.LayoutParams(-1, dp(12)))
         body.addView(TextView(this).apply {
-            text = "HERO LEVEL " + heroLevel + "  -  HP " + heroHp + "/" + heroMaxHp() +
-                "\nDAMAGE PER STRIKE " + (totalDamage() - boss.armor).coerceAtLeast(1)
+            text = "УРОВЕНЬ ГЕРОЯ " + heroLevel + "  ·  ОЗ " + heroHp + "/" + heroMaxHp() +
+                "\nУРОН ЗА УДАР " + (totalDamage() - boss.armor).coerceAtLeast(1)
             textSize = 13f
             setTextColor(Color.rgb(173, 194, 232))
             gravity = Gravity.CENTER
