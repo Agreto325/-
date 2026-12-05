@@ -34,6 +34,13 @@ class MainActivity : Activity() {
     private var heroXp = 0
     private var heroVitalityLevel = 0
     private var heroPowerLevel = 0
+    private var heroSkillStrike = 0
+    private var heroSkillShield = 0
+    private var heroSkillHeal = 0
+    private var strikeCooldown = 0
+    private var shieldCooldown = 0
+    private var healCooldown = 0
+    private var shieldCharges = 0
     private val swordEnhancements = IntArray(31)
     private var selectedSwordTier = 1
     private var previewUpgrade = false
@@ -991,6 +998,7 @@ class MainActivity : Activity() {
             .putInt("bossHpLeft", bossHpLeft)
             .putInt("heroHp", heroHp).putInt("heroLevel", heroLevel).putInt("heroXp", heroXp)
             .putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
+            .putInt("heroSkillStrike", heroSkillStrike).putInt("heroSkillShield", heroSkillShield).putInt("heroSkillHeal", heroSkillHeal)
             .putString("swordEnhancements", swordEnhancements.joinToString(","))
             .putLong("spawnElapsed", spawnElapsed)
             .putInt("boardSize", 5)
@@ -1012,6 +1020,9 @@ class MainActivity : Activity() {
         bossHpLeft = prefs.getInt("bossHpLeft", -1)
         heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0)
         heroPowerLevel = prefs.getInt("heroPowerLevel", 0)
+        heroSkillStrike = prefs.getInt("heroSkillStrike", 0).coerceAtLeast(0)
+        heroSkillShield = prefs.getInt("heroSkillShield", 0).coerceAtLeast(0)
+        heroSkillHeal = prefs.getInt("heroSkillHeal", 0).coerceAtLeast(0)
         prefs.getString("swordEnhancements", null)?.split(",")?.forEachIndexed { index, value ->
             if (index in swordEnhancements.indices) swordEnhancements[index] = value.toIntOrNull()?.coerceAtLeast(0) ?: 0
         }
