@@ -460,7 +460,6 @@ class MainActivity : Activity() {
                 animateCell(destination)
                 coins += 3.0 * (movingTier + 1)
                 if ((movingTier + 1) % 5 == 0) shards++
-                if (::scene.isInitialized) scene.playMergeEffect()
                 Toast.makeText(this, "МЕЧ ОБЪЕДИНЁН · УРОВЕНЬ " + (movingTier + 1), Toast.LENGTH_SHORT).show()
             }
             else -> {
@@ -1139,7 +1138,6 @@ class MainActivity : Activity() {
             try {
                 val model = LocalSwordAI.fromJson(modelFile.readText())
                 localSwordAi = model
-                scene.setAiModel(model)
                 arsenalPreviewView?.setAiModel(model)
                 aiStatus.text = if (isEnglish) "✦ LOCAL AI · OFFLINE" else "✦ ЛОКАЛЬНЫЙ ИИ · РАБОТАЕТ ОФЛАЙН"
                 return
@@ -1157,7 +1155,6 @@ class MainActivity : Activity() {
                 modelFile.writeText(modelText)
                 runOnUiThread {
                     localSwordAi = model
-                    scene.setAiModel(model)
                     arsenalPreviewView?.setAiModel(model)
                     aiStatus.text = if (isEnglish) "✦ LOCAL AI · READY OFFLINE" else "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН"
                 }
