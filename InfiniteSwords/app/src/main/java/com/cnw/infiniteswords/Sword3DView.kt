@@ -144,94 +144,103 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
             val d = aiModel?.design(tier, seed + tier * 7919, rank) ?: SwordDesign(
                 .25f, 2.55f, .55f, .45f, .72f, .18f, .5f, .58f, .18f, 5, 5, .6f
             )
-            val variant = kotlin.math.abs(seed % 6)
-            val hue = ((tier * 31 + variant * 47 + rank * 13) % 360).toFloat()
-            val hsv = floatArrayOf(hue, .58f, 1f)
-            val bladeColor = colorToArray(Color.HSVToColor(hsv))
-            val darkColor = colorToArray(Color.HSVToColor(floatArrayOf(hue, .88f, .28f)))
-            val gold = if (variant % 2 == 0) floatArrayOf(1f, .72f, .25f) else floatArrayOf(.78f, .88f, 1f)
-            val silver = floatArrayOf(.86f, .92f, 1f)
-            val bright = colorToArray(Color.HSVToColor(floatArrayOf((hue + 145f) % 360f, .55f, 1f)))
+            val stage = (tier + rank / 3).coerceIn(1, 30)
+            val variant = kotlin.math.abs(seed % 5)
+            val bladeColor = when {
+                stage <= 3 -> floatArrayOf(.48f, .52f, .55f)
+                stage <= 7 -> floatArrayOf(.62f, .68f, .72f)
+                stage <= 14 -> floatArrayOf(.76f, .82f, .86f)
+                stage <= 20 -> floatArrayOf(.72f, .80f, .92f)
+                else -> colorToArray(Color.HSVToColor(floatArrayOf(((stage * 17 + variant * 31) % 360).toFloat(), .62f, 1f)))
+            }
+            val darkColor = if (stage <= 20) floatArrayOf(.19f, .21f, .23f)
+                else colorToArray(Color.HSVToColor(floatArrayOf(((stage * 17 + variant * 31) % 360).toFloat(), .78f, .30f)))
+            val leather = floatArrayOf(.24f, .14f, .09f)
+            val wood = floatArrayOf(.34f, .22f, .13f)
+            val silver = floatArrayOf(.82f, .86f, .88f)
+            val gold = if (stage <= 7) floatArrayOf(.48f, .43f, .34f) else floatArrayOf(.78f, .66f, .40f)
+            val bright = if (stage <= 20) floatArrayOf(.92f, .94f, .95f)
+                else colorToArray(Color.HSVToColor(floatArrayOf(((stage * 17 + variant * 31 + 145) % 360).toFloat(), .55f, 1f)))
 
-            // Six distinct blade families; the neural network controls their proportions.
             val w = d.bladeWidth
             val len = d.bladeLength
-            val bend = (d.curve - .5f) * .48f
-            val shoulder = w * (.62f + d.tipShape * .62f)
-            val tipX = bend * .62f
-            val bladePoints = when (variant) {
+            val bend = if (stage <= 7) 0f else (d.curve - .5f) * .28f
+            val shoulder = w * (.55f + d.tipShape * .42f)
+            val tipX = bend * .55f
+            val bladePoints = if (stage <= 7) {
+                listOf(floatArrayOf(-w,.05f,0f), floatArrayOf(w,.05f,0f),
+                    floatArrayOf(w*.78f,len*.78f,0f), floatArrayOf(0f,len,0f),
+                    floatArrayOf(-w*.78f,len*.78f,0f))
+            } else if (stage <= 20) {
+                listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
+                    floatArrayOf(shoulder+bend*.18f,len*.74f,0f),floatArrayOf(tipX,len,0f),
+                    floatArrayOf(-shoulder+bend*.18f,len*.74f,0f))
+            } else when (variant) {
                 0 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
                     floatArrayOf(shoulder+bend*.18f,len*.76f,0f),floatArrayOf(tipX,len,0f),
                     floatArrayOf(-shoulder+bend*.18f,len*.76f,0f))
                 1 -> listOf(floatArrayOf(-w*.8f,.05f,0f),floatArrayOf(w,.05f,0f),
                     floatArrayOf(w+bend,len*.48f,0f),floatArrayOf(w*.45f+bend,len*.88f,0f),
                     floatArrayOf(tipX,len,0f),floatArrayOf(-w*.55f+bend,len*.72f,0f))
-                2 -> listOf(floatArrayOf(-w*1.35f,.05f,0f),floatArrayOf(w*1.35f,.05f,0f),
-                    floatArrayOf(w*1.05f+bend,len*.72f,0f),floatArrayOf(tipX,len,0f),
-                    floatArrayOf(-w*1.05f+bend,len*.72f,0f))
+                2 -> listOf(floatArrayOf(-w*1.2f,.05f,0f),floatArrayOf(w*1.2f,.05f,0f),
+                    floatArrayOf(w*.9f+bend,len*.72f,0f),floatArrayOf(tipX,len,0f),
+                    floatArrayOf(-w*.9f+bend,len*.72f,0f))
                 3 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
                     floatArrayOf(w*.72f+bend,len*.42f,0f),floatArrayOf(w*1.15f+bend,len*.64f,0f),
                     floatArrayOf(tipX,len,0f),floatArrayOf(-w*.72f+bend,len*.42f,0f))
-                4 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
+                else -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
                     floatArrayOf(w*.56f+bend,len*.68f,0f),floatArrayOf(tipX,len,0f),
                     floatArrayOf(-w*.56f+bend,len*.68f,0f))
-                else -> listOf(floatArrayOf(-w*1.2f,.05f,0f),floatArrayOf(w*1.2f,.05f,0f),
-                    floatArrayOf(w*.48f+bend,len*.62f,0f),floatArrayOf(tipX,len,0f),
-                    floatArrayOf(-w*.48f+bend,len*.62f,0f))
             }
-            b.prism(bladePoints, .075f + d.ornament * .035f, bladeColor, darkColor)
-            // Raised central ridge, narrow fuller and polished cutting edges give the blade depth.
-            b.box(bend * .12f, len * .43f, .086f, .014f + d.ornament * .012f, len * .31f, .012f, silver)
-            b.box(-w*.78f+bend*.15f, len*.43f, .079f, .012f, len*.29f, .009f, bright)
-            b.box(w*.78f+bend*.15f, len*.43f, .079f, .012f, len*.29f, .009f, bright)
-            b.box(0f, .24f, .105f, w * .42f, .07f, .02f, gold)
+            b.prism(bladePoints, .035f + d.ornament * .025f, bladeColor, darkColor)
+            b.box(bend*.10f,len*.43f,.052f,.009f+d.ornament*.008f,len*.30f,.008f,silver)
+            b.box(-w*.78f+bend*.1f,len*.43f,.046f,.007f,len*.27f,.006f,bright)
+            b.box(w*.78f+bend*.1f,len*.43f,.046f,.007f,len*.27f,.006f,bright)
 
-            // Guard geometry is generated with model-selected width and sweep.
             val gw = d.guardWidth
             val drop = d.guardDrop
-            val sweep = (d.guardStyle - .5f) * .26f
-            b.box(-gw * .43f, -.02f - drop, 0f, gw * .48f, .075f, .12f, gold)
-            b.box(gw * .43f, -.02f - drop, 0f, gw * .48f, .075f, .12f, gold)
-            b.box(-gw * .68f, -.02f - drop - sweep, 0f, .10f, .09f, .105f, silver)
-            b.box(gw * .68f, -.02f - drop + sweep, 0f, .10f, .09f, .105f, silver)
-            b.box(0f, -.01f, 0f, .18f, .15f, .16f, darkColor)
-            b.sphere(-gw * .92f, -.02f - drop - sweep, 0f, .10f + d.ornament * .045f, gold, 10, 8)
-            b.sphere(gw * .92f, -.02f - drop + sweep, 0f, .10f + d.ornament * .045f, gold, 10, 8)
-
-            // Grip and pommel proportions also come from neural inference.
+            val sweep = if (stage <= 7) 0f else (d.guardStyle - .5f) * .16f
+            val guardColor = if (stage <= 7) darkColor else gold
+            b.box(-gw*.43f,-.02f-drop,0f,gw*.48f,.045f,.07f,guardColor)
+            b.box(gw*.43f,-.02f-drop,0f,gw*.48f,.045f,.07f,guardColor)
+            if (stage > 7) {
+                b.box(-gw*.68f,-.02f-drop-sweep,0f,.075f,.065f,.07f,silver)
+                b.box(gw*.68f,-.02f-drop+sweep,0f,.075f,.065f,.07f,silver)
+            }
+            b.box(0f,-.01f,0f,.13f,.11f,.12f,darkColor)
             val gripY = -.12f - d.gripLength / 2f
-            b.cylinder(0f, gripY, 0f, .105f, d.gripLength, darkColor, 12)
+            b.cylinder(0f,gripY,0f,.078f,d.gripLength,leather,12)
             for (i in 0..5) {
                 val yy = -.22f - i * (d.gripLength / 6f)
-                b.box(0f, yy, .105f, .12f, .018f, .024f, if (i % 2 == 0) gold else silver)
+                b.box(0f,yy,.079f,.085f,.009f,.012f,if (stage <= 7) wood else darkColor)
             }
             val pommelY = -.18f - d.gripLength - d.pommelSize
-            b.cylinder(0f, -.18f - d.gripLength, 0f, d.pommelSize * .78f, .09f, gold, 12)
-            b.sphere(0f, pommelY, 0f, d.pommelSize, bladeColor, 12, 10)
-            b.sphere(0f, -.01f, .17f, .09f + d.ornament * .035f, gold, 12, 10)
+            b.cylinder(0f,-.18f-d.gripLength,0f,d.pommelSize*.70f,.055f,guardColor,12)
+            b.sphere(0f,pommelY,0f,d.pommelSize*.82f,guardColor,12,10)
 
-            // Runes, gems and floating rings are independent 3D geometry.
-            for (i in 0 until d.gemCount.coerceAtMost(9)) {
-                val y = .35f + (i % 5) * (len * .105f)
-                val side = if (i % 2 == 0) -1f else 1f
-                val gemColor = if (i % 3 == 0) bright else if (i % 3 == 1) gold else silver
-                b.sphere(side * (w * 1.18f), y, .12f, .045f + d.ornament * .035f, gemColor, 8, 7)
+            if (stage >= 12) {
+                for (i in 0 until d.gemCount.coerceAtMost(8)) {
+                    val y = .35f + (i % 5) * (len * .105f)
+                    val side = if (i % 2 == 0) -1f else 1f
+                    val gemColor = if (i % 3 == 0) bright else if (i % 3 == 1) gold else silver
+                    b.sphere(side * (w * 1.18f), y, .075f, .025f + d.ornament * .025f, gemColor, 8, 7)
+                }
             }
-            for (i in 0 until d.runeCount.coerceAtMost(10)) {
-                val y = .48f + i * (len * .075f)
-                val side = if (i % 2 == 0) -1f else 1f
-                b.box(side * (w * .55f), y, .092f, .018f, .045f, .012f, if (i % 2 == 0) gold else bright)
+            if (stage >= 13) {
+                for (i in 0 until d.runeCount.coerceAtMost(10)) {
+                    val y = .48f + i * (len * .075f)
+                    val side = if (i % 2 == 0) -1f else 1f
+                    b.box(side * (w * .55f), y, .062f, .012f, .028f, .008f, if (i % 2 == 0) gold else bright)
+                }
             }
-            if (tier >= 3 || d.ornament > .55f) {
-                b.torus(0f, len * .42f, 0f, .34f + d.ornament * .22f, .018f + d.ornament * .018f, gold, 36, 8)
+            if (stage >= 21) {
+                b.torus(0f,len*.42f,0f,.30f+d.ornament*.16f,.012f+d.ornament*.012f,gold,32,7)
+                b.torus(0f,len*.27f,0f,.42f+d.ornament*.12f,.010f,silver,32,6)
+                b.sphere(0f,len*.84f,.06f,.07f+d.ornament*.05f,bright,10,8)
             }
-            if (tier >= 6 || d.ornament > .78f) {
-                b.torus(0f, len * .27f, 0f, .48f + d.ornament * .18f, .014f, silver, 36, 6)
-                b.sphere(0f, len * .84f, .08f, .10f + d.ornament * .06f, bright, 12, 10)
-            }
-            if (tier >= 10) {
-                b.sphere(-w * 1.8f, len * .58f, 0f, .10f, silver, 10, 8)
-                b.sphere(w * 1.8f, len * .58f, 0f, .10f, silver, 10, 8)
+            if (stage >= 25) {
+                b.sphere(-w*1.8f,len*.58f,0f,.08f,silver,10,8)
+                b.sphere(w*1.8f,len*.58f,0f,.08f,silver,10,8)
             }
             val data = b.toFloatArray()
             vertexCount = data.size / 6

@@ -150,43 +150,44 @@ class SwordCellView(
         paint.color = if (dropTarget) 0xFF8CEBFF.toInt() else if (selected) Color.WHITE else if (tier > 0) tint(tier, 150) else 0xFF35466C.toInt()
         canvas.drawRoundRect(RectF(1.5f,1.5f,w-1.5f,h-1.5f),w*.16f,w*.16f,paint)
         if (tier > 0) {
-            val color = tint(tier, 255)
+            val lateGame = tier >= 21 || masteryRank >= 12
+            val crafted = tier >= 8 || masteryRank >= 4
+            val color = if (lateGame) tint(tier,255) else if (crafted) 0xFFB8C5D0.toInt() else 0xFF7C858D.toInt()
             val cx = w*.5f
-            val bob = sin(phase).toFloat() * h*.025f
+            val bob = sin(phase).toFloat() * h*.018f
             val style = kotlin.math.abs(variantSeed % 5)
-            if (tier >= 4 || masteryRank > 0) {
+            if (lateGame) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1f + pulse*1.5f
-                paint.color = tint(tier, (55 + pulse*80).toInt())
+                paint.color = tint(tier,(55+pulse*80).toInt())
                 canvas.drawCircle(cx,h*.43f,w*(.27f+pulse*.025f),paint)
             }
-            paint.style = Paint.Style.FILL
-            paint.color = tint(tier, (35 + pulse*35).toInt())
-            canvas.drawCircle(cx,h*.43f,w*.31f,paint)
             val blade = Path().apply {
                 when (style) {
-                    0 -> { moveTo(cx-w*.055f,h*.65f+bob); lineTo(cx-w*.075f,h*.30f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.075f,h*.30f+bob); lineTo(cx+w*.055f,h*.65f+bob) }
-                    1 -> { moveTo(cx-w*.07f,h*.65f+bob); lineTo(cx-w*.11f,h*.34f+bob); lineTo(cx-w*.02f,h*.13f+bob); lineTo(cx+w*.08f,h*.27f+bob); lineTo(cx+w*.045f,h*.65f+bob) }
-                    2 -> { moveTo(cx-w*.09f,h*.65f+bob); lineTo(cx-w*.10f,h*.30f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.10f,h*.30f+bob); lineTo(cx+w*.09f,h*.65f+bob) }
-                    3 -> { moveTo(cx-w*.06f,h*.65f+bob); lineTo(cx-w*.09f,h*.31f+bob); lineTo(cx-w*.04f,h*.20f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.08f,h*.30f+bob); lineTo(cx+w*.05f,h*.65f+bob) }
-                    else -> { moveTo(cx-w*.10f,h*.65f+bob); lineTo(cx-w*.08f,h*.36f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.08f,h*.36f+bob); lineTo(cx+w*.10f,h*.65f+bob) }
+                    0 -> { moveTo(cx-w*.055f,h*.65f+bob); lineTo(cx-w*.065f,h*.31f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.065f,h*.31f+bob); lineTo(cx+w*.055f,h*.65f+bob) }
+                    1 -> { moveTo(cx-w*.06f,h*.65f+bob); lineTo(cx-w*.085f,h*.35f+bob); lineTo(cx-w*.02f,h*.13f+bob); lineTo(cx+w*.065f,h*.29f+bob); lineTo(cx+w*.045f,h*.65f+bob) }
+                    2 -> { moveTo(cx-w*.07f,h*.65f+bob); lineTo(cx-w*.08f,h*.31f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.08f,h*.31f+bob); lineTo(cx+w*.07f,h*.65f+bob) }
+                    3 -> { moveTo(cx-w*.055f,h*.65f+bob); lineTo(cx-w*.07f,h*.32f+bob); lineTo(cx-w*.03f,h*.19f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.07f,h*.30f+bob); lineTo(cx+w*.05f,h*.65f+bob) }
+                    else -> { moveTo(cx-w*.07f,h*.65f+bob); lineTo(cx-w*.065f,h*.36f+bob); lineTo(cx,h*.13f+bob); lineTo(cx+w*.065f,h*.36f+bob); lineTo(cx+w*.07f,h*.65f+bob) }
                 }
                 close()
             }
             paint.color = color
             canvas.drawPath(blade,paint)
-            paint.color = 0xFFE7F2FF.toInt()
-            canvas.drawRect(cx-w*.012f,h*.27f+bob,cx+w*.012f,h*.57f+bob,paint)
-            paint.color = if ((tier + style) % 3 == 0) 0xFFFFD27A.toInt() else 0xFFB7C7DA.toInt()
-            val guardWidth = if (style == 2) .24f else .19f
-            canvas.drawRoundRect(RectF(cx-w*guardWidth,h*.62f+bob,cx+w*guardWidth,h*.68f+bob),w*.025f,w*.025f,paint)
+            paint.color = if (tier >= 21) 0xFFE7F2FF.toInt() else 0xFFD4DCE2.toInt()
+            canvas.drawRect(cx-w*.009f,h*.27f+bob,cx+w*.009f,h*.57f+bob,paint)
+            paint.color = if (tier >= 12) 0xFFB9A17A.toInt() else 0xFF858B90.toInt()
+            val guardWidth = if (style == 2 && tier >= 8) .24f else .17f
+            canvas.drawRoundRect(RectF(cx-w*guardWidth,h*.62f+bob,cx+w*guardWidth,h*.68f+bob),w*.018f,w*.018f,paint)
             paint.color = 0xFF5C3B32.toInt()
             canvas.drawRoundRect(RectF(cx-w*.035f,h*.67f+bob,cx+w*.035f,h*.82f+bob),w*.02f,w*.02f,paint)
-            paint.color = 0xFFFFD27A.toInt()
-            canvas.drawCircle(cx,h*.84f+bob,w*.045f,paint)
-            for (gem in 0 until masteryRank.coerceAtMost(3)) {
-                paint.color = if (gem % 2 == 0) 0xFF7BE8FF.toInt() else 0xFFFFD27A.toInt()
-                canvas.drawCircle(cx + (if (gem % 2 == 0) -1 else 1) * w*.10f,h*(.42f + gem*.055f)+bob,w*.025f,paint)
+            paint.color = if (tier >= 21) 0xFFFFD27A.toInt() else 0xFF6D6255.toInt()
+            canvas.drawCircle(cx,h*.84f+bob,w*.035f,paint)
+            if (lateGame) {
+                for (gem in 0 until masteryRank.coerceAtMost(3)) {
+                    paint.color = if (gem % 2 == 0) 0xFF7BE8FF.toInt() else 0xFFFFD27A.toInt()
+                    canvas.drawCircle(cx + (if (gem % 2 == 0) -1 else 1) * w*.10f,h*(.42f + gem*.055f)+bob,w*.025f,paint)
+                }
             }
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)

@@ -19,9 +19,14 @@ class LocalSwordAI private constructor(
 ) {
     fun design(tier: Int, seed: Int, masteryRank: Int = 0): SwordDesign {
         val safeSeed = seed.toLong().and(0x7fffffffL)
-        val s = (safeSeed % 1_000_000L) / 1_000_000.0
-        val t = (tier.coerceIn(1, 30) / 30.0).toFloat()
-        val input = floatArrayOf(t, s.toFloat(), sin(2.0 * PI * s).toFloat(), cos(2.0 * PI * s).toFloat())
+        val seedValue = (safeSeed % 1_000_000L) / 1_000_000.0
+        val baseTier = tier.coerceIn(1, 30)
+        val rank = masteryRank.coerceIn(0, 100)
+        val stage = (baseTier + rank / 3).coerceIn(1, 30)
+        val input = floatArrayOf(
+            (stage / 30.0).toFloat(), seedValue.toFloat(),
+            sin(2.0 * PI * seedValue).toFloat(), cos(2.0 * PI * seedValue).toFloat()
+        )
         val hidden = FloatArray(b1.size) { j ->
             kotlin.math.tanh(b1[j] + input.indices.sumOf { i -> (input[i] * w1[i][j]).toDouble() }).toFloat()
         }
@@ -29,22 +34,88 @@ class LocalSwordAI private constructor(
             val z = b2[j] + hidden.indices.sumOf { i -> (hidden[i] * w2[i][j]).toDouble() }
             (1.0 / (1.0 + kotlin.math.exp(-z))).toFloat()
         }
-        // The neural network proposes the base proportions. A deterministic genetic-style
-        // variation pass prevents near-identical outputs when different seeds are requested.
-        val variant = (safeSeed % 7L).toInt()
-        val rank = masteryRank.coerceAtLeast(0)
-        val bladeWidth = (.16f + out[0] * .22f) * (1f + (variant % 3) * .10f + rank * .018f)
-        val bladeLength = (2.15f + out[1] * .72f) * (1f + ((variant + 1) % 4) * .035f + rank * .012f)
-        val curve = (out[3] + (variant - 3) * .075f).coerceIn(0f, 1f)
-        val guardStyle = (out[6] + (variant % 3 - 1) * .18f).coerceIn(0f, 1f)
-        val ornament = (out[11] + rank * .055f + (variant % 2) * .08f).coerceIn(0f, 1f)
+        val variant = (safeSeed % 5L).toInt()
+        val width: Float
+        val length: Float
+        val curve: Float
+        val guardWidth: Float
+        val guardDrop: Float
+        val guardStyle: Float
+        val gripLength: Float
+        val pommel: Float
+        val gems: Int
+        val runes: Int
+        val ornament: Float
+        when {
+            stage <= 3 -> {
+                width = .105f + out[0] * .035f
+                length = 1.48f + out[1] * .28f
+                curve = .47f + (out[3] - .5f) * .10f
+                guardWidth = .28f + out[4] * .10f
+                guardDrop = .015f + out[5] * .025f
+                guardStyle = .45f
+                gripLength = .36f + out[7] * .09f
+                pommel = .075f + out[8] * .035f
+                gems = 0; runes = 0; ornament = .015f + out[11] * .035f
+            }
+            stage <= 7 -> {
+                width = .13f + out[0] * .055f
+                length = 1.72f + out[1] * .48f
+                curve = .46f + (out[3] - .5f) * .16f
+                guardWidth = .34f + out[4] * .18f
+                guardDrop = .025f + out[5] * .055f
+                guardStyle = .42f + out[6] * .16f
+                gripLength = .39f + out[7] * .12f
+                pommel = .085f + out[8] * .045f
+                gems = 0; runes = 0; ornament = .06f + out[11] * .10f
+            }
+            stage <= 14 -> {
+                width = .16f + out[0] * .08f
+                length = 2.0f + out[1] * .55f
+                curve = .42f + out[3] * .18f
+                guardWidth = .42f + out[4] * .24f
+                guardDrop = .04f + out[5] * .10f
+                guardStyle = out[6]
+                gripLength = .43f + out[7] * .16f
+                pommel = .10f + out[8] * .06f
+                gems = if (stage >= 12) 1 + (out[9] * 2f).toInt() else 0
+                runes = if (stage >= 13) 1 + (out[10] * 2f).toInt() else 0
+                ornament = .18f + out[11] * .22f
+            }
+            stage <= 20 -> {
+                width = .19f + out[0] * .11f
+                length = 2.35f + out[1] * .62f
+                curve = .30f + out[3] * .34f
+                guardWidth = .52f + out[4] * .34f
+                guardDrop = .08f + out[5] * .15f
+                guardStyle = out[6]
+                gripLength = .48f + out[7] * .18f
+                pommel = .12f + out[8] * .08f
+                gems = 2 + (out[9] * 4f).toInt()
+                runes = 2 + (out[10] * 4f).toInt()
+                ornament = .38f + out[11] * .30f
+            }
+            else -> {
+                width = .22f + out[0] * .16f
+                length = 2.7f + out[1] * .82f
+                curve = .18f + out[3] * .58f
+                guardWidth = .66f + out[4] * .52f
+                guardDrop = .12f + out[5] * .22f
+                guardStyle = out[6]
+                gripLength = .52f + out[7] * .24f
+                pommel = .15f + out[8] * .12f
+                gems = 5 + (out[9] * 8f).toInt()
+                runes = 5 + (out[10] * 7f).toInt()
+                ornament = .68f + out[11] * .30f
+            }
+        }
+        val widthVariation = 1f + (variant - 2) * if (stage <= 7) .018f else .045f
         return SwordDesign(
-            bladeWidth.coerceAtMost(.62f), bladeLength.coerceAtMost(3.65f), out[2], curve,
-            .38f + out[4] * .68f + rank * .012f, .04f + out[5] * .34f, guardStyle,
-            .42f + out[7] * .48f, .11f + out[8] * .20f,
-            (2 + (out[9] * 7f).toInt() + variant % 3 + rank / 2).coerceAtMost(16),
-            (out[10] * 10f).toInt() + variant % 4 + rank.coerceAtMost(8),
-            ornament
+            (width * widthVariation).coerceIn(.09f, .52f),
+            (length * (1f + (variant - 2) * .018f)).coerceIn(1.35f, 3.65f),
+            out[2], curve.coerceIn(.05f, .95f), guardWidth, guardDrop,
+            guardStyle.coerceIn(0f, 1f), gripLength, pommel,
+            gems.coerceAtMost(16), runes.coerceAtMost(14), ornament.coerceIn(0f, 1f)
         )
     }
 
