@@ -213,7 +213,7 @@ class MainActivity : Activity() {
             "МЕЧ УРОВНЯ" to "SWORD TIER",
             "МЕЧ УЛУЧШЕН" to "SWORD UPGRADED",
             "УР." to "LV.",
-            "Скорость уже достигла предела" to "Spawn speed is already at its limit"
+            "Скорость уже достигла предела" to "Spawn speed is already at its limit",
             "Перед покупкой можно увидеть точный эффект каждого уровня." to "See the exact effect of each upgrade before purchasing.",
             "ГЕРОЙ" to "HERO",
             "Твой воин становится сильнее после каждой победы над боссом." to "Your warrior grows stronger after every boss victory.",
