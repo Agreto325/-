@@ -1288,7 +1288,7 @@ class MainActivity : Activity() {
             } catch (_: Exception) { modelFile.delete() }
         }
         aiStatus.text = if (isEnglish) "LOCAL AI · DOWNLOADING MODEL" else "ЛОКАЛЬНЫЙ ИИ · ПЕРВАЯ ЗАГРУЗКА МОДЕЛИ"
-        Thread(name = "sword-ai-model-download") {
+        Thread({
             var connection: HttpURLConnection? = null
             try {
                 connection = URL("https://raw.githubusercontent.com/Agreto325/-/main/InfiniteSwords/ai/sword_design_model.json")
@@ -1323,7 +1323,7 @@ class MainActivity : Activity() {
             } finally {
                 connection?.disconnect()
             }
-        }.start()
+        }, "sword-ai-model-download").start()
     }
 
     private fun maxMana(): Double = 100.0 + manaCapacityLevel * 20.0
