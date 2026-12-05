@@ -141,9 +141,19 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
             builtSeed = seed
             builtRank = rank
             val b = MeshBuilder()
-            val d = aiModel?.design(tier, seed + tier * 7919, rank) ?: SwordDesign(
-                .25f, 2.55f, .55f, .45f, .72f, .18f, .5f, .58f, .18f, 5, 5, .6f
-            )
+            val d = aiModel?.design(tier, seed + tier * 7919, rank) ?: run {
+                val fallbackStage = (tier + rank / 3).coerceIn(1, 30)
+                SwordDesign(
+                    (.11f + fallbackStage * .006f).coerceAtMost(.30f),
+                    (1.50f + fallbackStage * .065f).coerceAtMost(3.45f),
+                    .48f, .48f, (.30f + fallbackStage * .025f).coerceAtMost(.95f),
+                    (.015f + fallbackStage * .006f).coerceAtMost(.22f), .5f,
+                    (.38f + fallbackStage * .012f).coerceAtMost(.72f), .09f + fallbackStage * .003f,
+                    if (fallbackStage >= 12) 2 else 0,
+                    if (fallbackStage >= 13) 2 else 0,
+                    (fallbackStage / 30f).coerceIn(.02f, .95f)
+                )
+            }
             val stage = (tier + rank / 3).coerceIn(1, 30)
             val variant = kotlin.math.abs(seed % 5)
             val bladeColor = when {

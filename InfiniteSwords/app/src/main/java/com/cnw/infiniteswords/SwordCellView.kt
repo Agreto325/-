@@ -150,8 +150,9 @@ class SwordCellView(
         paint.color = if (dropTarget) 0xFF8CEBFF.toInt() else if (selected) Color.WHITE else if (tier > 0) tint(tier, 150) else 0xFF35466C.toInt()
         canvas.drawRoundRect(RectF(1.5f,1.5f,w-1.5f,h-1.5f),w*.16f,w*.16f,paint)
         if (tier > 0) {
-            val lateGame = tier >= 21 || masteryRank >= 12
-            val crafted = tier >= 8 || masteryRank >= 4
+            val visualStage = (tier + masteryRank / 3).coerceIn(1, 30)
+            val lateGame = visualStage >= 21
+            val crafted = visualStage >= 8
             val color = if (lateGame) tint(tier,255) else if (crafted) 0xFFB8C5D0.toInt() else 0xFF7C858D.toInt()
             val cx = w*.5f
             val bob = sin(phase).toFloat() * h*.018f
