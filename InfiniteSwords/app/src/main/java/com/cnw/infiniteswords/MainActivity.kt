@@ -818,6 +818,12 @@ class MainActivity : Activity() {
         heroXp = 0
         heroVitalityLevel = 0
         heroPowerLevel = 0
+        strikeCooldown = 0
+        shieldCooldown = 0
+        healCooldown = 0
+        shieldCharges = 0
+        bossAnimHitNext = false
+        bossAnimAttackNext = false
         spawnElapsed = 0L
         selected = -1
         selectedSwordTier = 1
