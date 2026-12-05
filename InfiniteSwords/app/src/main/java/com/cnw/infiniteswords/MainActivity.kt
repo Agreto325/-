@@ -967,19 +967,23 @@ class MainActivity : Activity() {
             board[12] = 1; board[13] = 1
         } else {
             val previousSize = prefs.getInt("boardSize", 7)
-            saved.split(",").forEach { token ->
+            val parsed = saved.split(",").mapNotNull { token ->
                 val p = token.split(":")
-                if (p.size == 2) {
+                if (p.size != 2) null else {
                     val oldIndex = p[0].toIntOrNull()
                     val tier = p[1].toIntOrNull()
-                    if (oldIndex != null && tier != null && tier > 0) {
-                        val newIndex = if (previousSize == 7) {
-                            val oldRow = oldIndex / 7
-                            val oldCol = oldIndex % 7
-                            if (oldRow in 1..5 && oldCol in 1..5) (oldRow - 1) * 5 + (oldCol - 1) else -1
-                        } else oldIndex
-                        if (newIndex in board.indices) board[newIndex] = tier
-                    }
+                    if (oldIndex == null || tier == null || tier <= 0) null else oldIndex to tier
+                }
+            }
+            if (previousSize == 7) {
+                // A 7x7 save may contain more swords than fit on the new board.
+                // Keep the 25 highest-tier swords so the most valuable progress survives.
+                parsed.sortedByDescending { it.second }.take(25).forEachIndexed { index, entry ->
+                    board[index] = entry.second
+                }
+            } else {
+                parsed.forEach { entry ->
+                    if (entry.first in board.indices) board[entry.first] = entry.second
                 }
             }
             if (board.none { it > 0 }) { board[12] = 1; board[13] = 1 }
