@@ -473,6 +473,25 @@ class MainActivity : Activity() {
     }
 
 
+    private fun swordMasteryStats(tier: Int): Pair<Double, Double> {
+        val mastery = masteryRanks(tier)
+        val income = .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
+            (1.0 + mastery * .06) * (1.0 + incomeLevel * .15) * reincarnationMultiplier
+        val damage = tier.coerceAtMost(30).toDouble().pow(1.45) *
+            (1.0 + mastery * .09) * (1.0 + damageLevel * .18) * reincarnationMultiplier
+        return income to damage
+    }
+
+    private fun swordMasteryPreviewText(tier: Int): String {
+        val (incomeNow, damageNow) = swordMasteryStats(tier)
+        val mastery = masteryRanks(tier)
+        val incomeNext = .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
+            (1.0 + (mastery + 1) * .06) * (1.0 + incomeLevel * .15) * reincarnationMultiplier
+        val damageNext = tier.coerceAtMost(30).toDouble().pow(1.45) *
+            (1.0 + (mastery + 1) * .09) * (1.0 + damageLevel * .18) * reincarnationMultiplier
+        return "ДОХОД: ${"%.2f".format(incomeNow)} → ${"%.2f".format(incomeNext)} зол./с (+6%).\nУРOН МЕЧА: ${"%.1f".format(damageNow)} → ${"%.1f".format(damageNext)} за удар (+9%)."
+    }
+
     private fun showArsenal() {
         val body = page("КУЗНИЦА МАСТЕРСТВА", "Сначала осмотри меч и будущую форму. Покупка происходит только по отдельной кнопке.")
         body.addView(TextView(this).apply {
@@ -490,7 +509,7 @@ class MainActivity : Activity() {
         }
         body.addView(status)
         val details = TextView(this).apply {
-            text = "Текущая форма: вариант кузницы №${previewSeed % 1000}. Улучшение повышает доход и урон, а также меняет геометрию клинка, гарду и украшения."
+            text = "ТЕКУЩИЕ ХАРАКТЕРИСТИКИ\n${swordMasteryPreviewText(selectedSwordTier).substringBefore("\\n")}\nВнешний вид: вариант №${previewSeed % 1000}."
             textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); gravity = Gravity.CENTER
             setPadding(dp(6), dp(4), dp(6), dp(10))
         }
@@ -500,7 +519,7 @@ class MainActivity : Activity() {
                 previewUpgrade = false
                 preview.setDesignParameters(swordEnhancements[selectedSwordTier], previewSeed)
                 status.text = "ТЕКУЩИЙ МЕЧ УРОВНЯ $selectedSwordTier · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier]}"
-                details.text = "Это внешний вид до улучшения. Очки реинкарнации не тратятся."
+                details.text = "ТЕКУЩИЕ ХАРАКТЕРИСТИКИ\n${swordMasteryStats(selectedSwordTier).let { "Доход: ${"%.2f".format(it.first)} зол./с · Урон: ${"%.1f".format(it.second)} за удар" }}\nОчки реинкарнации не тратятся."
             }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(4) })
         body.addView(makeButton("ПРЕДПРОСМОТР УЛУЧШЕНИЯ", true).apply {
@@ -508,7 +527,7 @@ class MainActivity : Activity() {
                 previewUpgrade = true
                 preview.setDesignParameters(swordEnhancements[selectedSwordTier] + 1, previewSeed)
                 status.text = "ПРЕДПРОСМОТР · МАСТЕРСТВО ${swordEnhancements[selectedSwordTier] + 1}"
-                details.text = "Так будет выглядеть меч после покупки. Это только просмотр — очки пока не списываются."
+                details.text = "ПОСЛЕ УЛУЧШЕНИЯ\n${swordMasteryPreviewText(selectedSwordTier)}\nТак будет выглядеть меч после покупки. Очки пока не списываются."
             }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(7) })
         body.addView(makeButton("СГЕНЕРИРОВАТЬ ДРУГОЙ ВАРИАНТ", false).apply {
