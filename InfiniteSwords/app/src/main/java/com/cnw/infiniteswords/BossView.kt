@@ -164,6 +164,7 @@ class BossView(context: Context) : GLSurfaceView(context) {
             when(kind) {
                 "SHIELD"->{b.torus(0f,.05f,0f,1.25f,.075f,floatArrayOf(.2f,.75f,1f));b.sphere(0f,.05f,0f,1.08f,floatArrayOf(.12f,.4f,.9f))}
                 "HEAL"->{b.torus(0f,-.5f,0f,.75f,.09f,floatArrayOf(.25f,1f,.5f));b.torus(0f,.15f,0f,1f,.045f,floatArrayOf(.55f,1f,.65f));b.sphere(0f,.1f,0f,.18f,floatArrayOf(.35f,1f,.55f))}
+                "QUICK"->{b.torus(0f,.05f,.05f,.98f,.085f,floatArrayOf(1f,.72f,.28f));b.box(0f,.05f,.15f,.055f,.82f,.045f,floatArrayOf(1f,.9f,.62f))}
                 "CRITICAL"->{for(i in 0..11){val q=i*PI.toFloat()/6f;b.box(cos(q)*.8f,sin(q)*.8f,.15f,.035f,.38f,.035f,floatArrayOf(1f,.78f,.24f))};b.torus(0f,.05f,.05f,.88f,.055f,floatArrayOf(1f,.9f,.4f))}
                 "HIT"->b.torus(0f,.05f,.05f,.92f,.045f,floatArrayOf(1f,.45f,.35f))
                 else->{b.sphere(0f,.05f,.05f,.54f,floatArrayOf(.3f,.55f,1f));b.torus(0f,.05f,0f,.95f,.055f,floatArrayOf(.35f,.78f,1f));for(i in 0..5){val q=i*PI.toFloat()/3f;b.sphere(cos(q)*.92f,.05f+sin(q)*.62f,.05f,.1f,floatArrayOf(.62f,.86f,1f))}}
