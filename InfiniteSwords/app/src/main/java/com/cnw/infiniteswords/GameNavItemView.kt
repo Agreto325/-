@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.view.View
 import kotlin.math.min
 
@@ -54,6 +56,21 @@ class GameNavItemView(
         canvas.drawRoundRect(tile, dp(13), dp(13), p)
 
         val iconScale = min(w / dp(66), h / dp(76))
+        // A layered magical medallion makes the five dock symbols read clearly at small size.
+        p.style = Paint.Style.FILL
+        p.shader = RadialGradient(w*.5f, h*.37f, dp(if (selected) 31f else 27f),
+            intArrayOf(if (selected) 0x8879CFFF.toInt() else 0x445C83C8.toInt(), 0x00304C80, 0x00000000),
+            floatArrayOf(0f, .68f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(w*.5f, h*.37f, dp(if (selected) 31f else 27f), p)
+        p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = dp(if (selected) 1.5f else .8f)
+        p.color = if (selected) 0xFFFFD77D.toInt() else 0x665E79A9
+        canvas.drawCircle(w*.5f, h*.37f, dp(22f), p)
+        p.style = Paint.Style.FILL
+        p.color = if (selected) 0xFFFFE6A6.toInt() else 0xFF8DA8D3.toInt()
+        canvas.drawCircle(w*.5f-dp(18f), h*.37f-dp(17f), dp(1.3f), p)
+        canvas.drawCircle(w*.5f+dp(18f), h*.37f-dp(17f), dp(1.3f), p)
         canvas.save()
         canvas.translate(w * .5f, h * .39f)
         canvas.scale(iconScale, iconScale)
