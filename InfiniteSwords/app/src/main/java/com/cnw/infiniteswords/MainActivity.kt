@@ -143,7 +143,7 @@ class MainActivity : Activity() {
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
-            text = if (isEnglish) "INFINITE SWORDS 3D" else "БЕСКОНЕЧНЫЕ МЕЧИ 3D"
+            text = "INFINITE SWORDS 3D"
             textSize = if (screenWidth < 360) 17f else 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD); letterSpacing = .05f
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -371,47 +371,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun setLanguage(code: String) {
+        languageCode = code
+        isEnglish = code != "ru"
+        getSharedPreferences("save", MODE_PRIVATE).edit().putString("language", code).putBoolean("isEnglish", isEnglish).apply()
+        recreate()
+    }
+
     private fun showSettings() {
-        val body = page(if (isEnglish) "SETTINGS" else "НАСТРОЙКИ",
-            if (isEnglish) "Language, account and cloud options." else "Язык, аккаунт и облачные функции.")
-        body.addView(TextView(this).apply {
-            text = if (isEnglish) "LANGUAGE" else "ЯЗЫК"
-            textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(14), 0, dp(8))
-        })
-        body.addView(makeButton(if (isEnglish) "✓ ENGLISH" else "ENGLISH", isEnglish).apply {
-            setOnClickListener {
-                isEnglish = true
-                getSharedPreferences("save", MODE_PRIVATE).edit().putBoolean("isEnglish", true).apply()
-                recreate()
-            }
-        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(4) })
-        body.addView(makeButton(if (isEnglish) "РУССКИЙ" else "✓ РУССКИЙ", !isEnglish).apply {
-            setOnClickListener {
-                isEnglish = false
-                getSharedPreferences("save", MODE_PRIVATE).edit().putBoolean("isEnglish", false).apply()
-                recreate()
-            }
-        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(7) })
-        body.addView(TextView(this).apply {
-            text = if (isEnglish) "ACCOUNT & CLOUD" else "АККАУНТ И ОБЛАКО"
-            textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(22), 0, dp(8))
-        })
-        body.addView(makeButton(if (isEnglish) "CONNECT GOOGLE ACCOUNT · COMING LATER" else "ПОДКЛЮЧИТЬ GOOGLE-АККАУНТ · ПОЗЖЕ", false).apply {
-            isEnabled = false; alpha = .5f
-        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(4) })
-        body.addView(TextView(this).apply {
-            text = if (isEnglish) "Google Play Games sign-in will be added in a future update. No account is connected yet." else "Вход через Google Play Games появится в одном из следующих обновлений. Сейчас аккаунт не подключён."
-            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); setPadding(dp(4), dp(6), dp(4), dp(8))
-        })
-        body.addView(makeButton(if (isEnglish) "CLOUD SAVE · COMING LATER" else "ОБЛАЧНОЕ СОХРАНЕНИЕ · ПОЗЖЕ", false).apply {
-            isEnabled = false; alpha = .5f
-        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(4) })
-        body.addView(makeButton(if (isEnglish) "BACK TO FORGE" else "ВЕРНУТЬСЯ В КУЗНЮ", true).apply {
-            setOnClickListener { showForgeScreen() }
-        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(22) })
-        showPage(body, 5)
+        val body = page(if (isEnglish) "LANGUAGE" else "ЯЗЫК", if (isEnglish) "Choose interface language." else "Выбери язык интерфейса.")
+        val options = arrayOf("ru" to "РУССКИЙ", "en" to "ENGLISH", "es" to "ESPAÑOL", "de" to "DEUTSCH")
+        options.forEach { option ->
+            body.addView(makeButton((if (languageCode == option.first) "✓ " else "") + option.second, languageCode == option.first).apply { setOnClickListener { setLanguage(option.first) } }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5) })
+        }
+        body.addView(TextView(this).apply { text = if (isEnglish) "INFINITE SWORDS 3D keeps its English title in every language." else "Название INFINITE SWORDS 3D не переводится."; textSize = 11f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER; setPadding(0,dp(12),0,dp(5)) })
+        showPage(body,0)
     }
 
 
@@ -1536,6 +1510,7 @@ class MainActivity : Activity() {
             .putLong("spawnElapsed", spawnElapsed)
             .putInt("boardSize", 5)
             .putBoolean("isEnglish", isEnglish)
+            .putString("language", languageCode)
             .apply()
     }
 
@@ -1547,7 +1522,9 @@ class MainActivity : Activity() {
 
     private fun loadGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
-        isEnglish = prefs.getBoolean("isEnglish", false)
+        languageCode = prefs.getString("language", if (prefs.getBoolean("isEnglish", false)) "en" else "ru") ?: "ru"
+        if (languageCode !in setOf("ru", "en", "es", "de")) languageCode = "ru"
+        isEnglish = languageCode != "ru"
         val savedCoins = prefs.getString("coinsExact", null)?.toDoubleOrNull()
             ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
         coins = if (savedCoins.isFinite()) savedCoins.coerceAtLeast(0.0) else 40.0
