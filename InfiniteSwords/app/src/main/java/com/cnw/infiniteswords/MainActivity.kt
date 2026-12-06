@@ -25,6 +25,8 @@ class MainActivity : Activity() {
     private var coins = 40.0
     private var reincarnationPoints = 0
     private var reincarnationMultiplier = 1.0
+    private var maxSwordTier = 30
+    private var artifactSlotCount = 3
     private var selected = -1
     private var incomeLevel = 0
     private var damageLevel = 0
@@ -55,7 +57,7 @@ class MainActivity : Activity() {
     private var shieldCharges = 0
     private var bossAnimHitNext = false
     private var bossAnimAttackNext = false
-    private val swordEnhancements = IntArray(31)
+    private val swordEnhancements = IntArray(1001)
     private var selectedSwordTier = 1
     private var previewUpgrade = false
     private var previewSeed = 104729
@@ -63,6 +65,7 @@ class MainActivity : Activity() {
     private var lastSaveTimestamp = System.currentTimeMillis()
     @Volatile private var isActivityDestroyed = false
     private var activeTab = 0
+    private var pageScrollView: ScrollView? = null
     private var bossView: BossView? = null
     private var heroPagePortrait: HeroView? = null
     private var heroPageStatsView: TextView? = null
@@ -101,7 +104,7 @@ class MainActivity : Activity() {
             val elapsed = ((now - lastTick).coerceAtLeast(0L) / 1000.0).coerceAtMost(60.0)
             lastTick = now
             coins += passiveIncome() * elapsed
-            heroHp = (heroHp + ((1 + heroVitalityLevel) * elapsed).toInt()).coerceAtMost(heroMaxHp())
+            heroHp = (heroHp + (heroHpRegenPerSecond() * elapsed).toInt()).coerceAtMost(heroMaxHp())
             mana = (mana + manaRegenPerSecond() * elapsed).coerceAtMost(maxMana())
             lastManaTimestamp = now
             spawnElapsed += (elapsed * 1000).toLong()
@@ -433,6 +436,7 @@ class MainActivity : Activity() {
     private fun highestLevel(): Int = board.maxOrNull()?.coerceAtLeast(1) ?: 1
     private fun xpForNextLevel(): Int = (250L + (heroLevel - 1L) * 100L).coerceAtMost(1_000_000_000L).toInt()
     private fun heroMaxHp(): Int = 100 + heroVitalityLevel * 25 + (heroLevel - 1) * 10
+    private fun heroHpRegenPerSecond(): Double = 1.0 + heroVitalityLevel * 3.0
 
     private fun awardBossExperience(bossIndex: Int) {
         val earned = (45 + bossIndex * 35 + bossIndex * bossIndex * 3).coerceAtMost(1_000_000_000)
@@ -452,12 +456,12 @@ class MainActivity : Activity() {
     }
     private fun swordCount(): Int = board.count { it > 0 }
     private fun masteryRanks(tier: Int): Int =
-        (1..tier.coerceIn(1, 30)).sumOf { swordEnhancements[it] }
+        (1..tier.coerceIn(1, maxSwordTier)).sumOf { swordEnhancements[it] }
 
     private fun passiveIncome(): Double {
         // 2.25x tier growth guarantees a merge beats two parent swords; mastery carries forward.
         val base = board.filter { it > 0 }.sumOf { tier ->
-            .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
+            .2 * 2.25.pow((tier - 1).coerceAtMost(999).toDouble()) *
                 (1.0 + masteryRanks(tier) * .08)
         }
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier
@@ -470,9 +474,9 @@ class MainActivity : Activity() {
         return (runDamage * (1.0 + heroPowerLevel * 0.01)).roundToInt().coerceAtLeast(1) + (heroLevel - 1) * 2
     }
     private fun spawnIntervalMs(): Long = (30000L * .88.pow(speedLevel)).toLong().coerceAtLeast(9000L)
-    private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceIn(0, 30)
+    private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceIn(0, maxSwordTier)
     // Higher tiers cost more per unit of income, so merging remains worthwhile.
-    private fun swordCost(level: Int): Long = (20.0 * 2.55.pow((level - 1).coerceAtMost(29))).coerceAtMost(9_000_000_000_000_000.0).roundToLong()
+    private fun swordCost(level: Int): Long = (20.0 * 2.55.pow((level - 1).coerceAtMost(999))).coerceAtMost(9_000_000_000_000_000.0).roundToLong()
 
     private fun onCellTap(index: Int) {
         if (selected < 0) {
@@ -507,7 +511,7 @@ class MainActivity : Activity() {
                 animateCell(destination)
                 Unit
             }
-            targetTier == movingTier && movingTier >= 30 -> {
+            targetTier == movingTier && movingTier >= maxSwordTier -> {
                 Unit
             }
             targetTier == movingTier -> {
@@ -540,7 +544,7 @@ class MainActivity : Activity() {
         val empty = board.indices.filter { board[it] == 0 }
         if (empty.isEmpty()) return
         // New swords spawn five tiers below the current maximum, never below tier 1.
-        val spawnTier = (highestLevel() - 5).coerceAtLeast(1)
+        val spawnTier = (highestLevel() - 5).coerceIn(1, maxSwordTier)
         board[empty.random()] = spawnTier
     }
 
@@ -716,6 +720,7 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(body)
         }
+        pageScrollView = scroll
         translateTree(body)
         setContentView(screenWithDock(scroll, selectedTab))
     }
@@ -767,7 +772,7 @@ class MainActivity : Activity() {
             }
             1 -> "Множитель урона мечей: ×${"%.2f".format(1.0 + damageLevel * .18)} → ×${"%.2f".format(1.0 + (damageLevel + 1) * .18)}. Каждый уровень добавляет 18% к базовому урону."
             2 -> "Множитель пассивного дохода: ×${"%.2f".format(1.0 + incomeLevel * .15)} → ×${"%.2f".format(1.0 + (incomeLevel + 1) * .15)}. Каждый уровень добавляет 15% к базовому доходу."
-            3 -> "Максимальное здоровье: ${heroMaxHp()} → ${heroMaxHp() + 25} ОЗ. Восстановление: ${1 + heroVitalityLevel} → ${2 + heroVitalityLevel} ОЗ в секунду."
+            3 -> "Максимальное здоровье: ${heroMaxHp()} → ${heroMaxHp() + 25} ОЗ. Регенерация: +3 ОЗ/с за уровень."
             else -> "Сила героя: +${heroPowerLevel}% → +${heroPowerLevel + 1}% к урону мечей."
         }
     }
@@ -823,7 +828,7 @@ class MainActivity : Activity() {
 
     private fun swordMasteryStats(tier: Int): Pair<Double, Double> {
         val mastery = masteryRanks(tier)
-        val income = .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
+        val income = .2 * 2.25.pow((tier - 1).coerceAtMost(999).toDouble()) *
             (1.0 + mastery * .06) * (1.0 + incomeLevel * .15) * reincarnationMultiplier
         val damage = tier.coerceAtMost(maxSwordTier).toDouble().pow(1.45) *
             (1.0 + mastery * .09) * (1.0 + damageLevel * .18) * reincarnationMultiplier
@@ -833,7 +838,7 @@ class MainActivity : Activity() {
     private fun swordMasteryPreviewText(tier: Int): String {
         val (incomeNow, damageNow) = swordMasteryStats(tier)
         val mastery = masteryRanks(tier)
-        val incomeNext = .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
+        val incomeNext = .2 * 2.25.pow((tier - 1).coerceAtMost(999).toDouble()) *
             (1.0 + (mastery + 1) * .06) * (1.0 + incomeLevel * .15) * reincarnationMultiplier
         val damageNext = tier.coerceAtMost(maxSwordTier).toDouble().pow(1.45) *
             (1.0 + (mastery + 1) * .09) * (1.0 + damageLevel * .18) * reincarnationMultiplier
@@ -865,7 +870,7 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
         val tierRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (tier in 1..highestLevel().coerceIn(1, 30)) {
+        for (tier in 1..highestLevel().coerceIn(1, maxSwordTier)) {
             val button = makeButton(
                 (if (isEnglish) "TIER " else "УР. ") + tier,
                 tier == selectedSwordTier
@@ -890,7 +895,7 @@ class MainActivity : Activity() {
         localSwordAi?.let { preview.setAiModel(it) }
         val currentRank = swordEnhancements[selectedSwordTier]
         preview.setDesignParameters(currentRank + if (previewUpgrade) 1 else 0, previewSeed)
-        val visualStage = (selectedSwordTier + currentRank / 3).coerceIn(1, 30)
+        val visualStage = (selectedSwordTier + currentRank / 3).coerceIn(1, 1000)
         val previewFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(7), dp(8), dp(7))
@@ -1043,6 +1048,7 @@ class MainActivity : Activity() {
         }
         reincarnationPoints = (reincarnationPoints.toLong() + earned).coerceAtMost(1_000_000_000L).toInt()
         reincarnationMultiplier = (reincarnationMultiplier + earned * 0.05).coerceAtMost(1_000_000_000.0)
+        maxSwordTier = (maxSwordTier + 1).coerceAtMost(1000)
         board.fill(0)
         board[12] = 1
         board[13] = 1
@@ -1101,15 +1107,15 @@ class MainActivity : Activity() {
     }
 
     private fun artifactBonus(kind: String): Double =
-        artifactInventory.filter { it.id in equippedArtifactIds && it.kind == kind }.sumOf { it.value.toDouble() }
+        artifactInventory.filter { it.id in equippedArtifactIds && it.kind == kind && kind != "VAMPIRISM" }.sumOf { it.value.toDouble() }
 
     private fun rollArtifactDrop() {
-        // Overall artifact drop chance is 30%; rarity values below are relative weights.
-        if (Random.nextInt(100) >= 30) return
+        // Relics have a 50% chance to drop after a boss victory.
+        if (Random.nextInt(100) >= 50) return
         val rarityRoll = Random.nextInt(53)
         val rarity = when { rarityRoll < 30 -> "COMMON"; rarityRoll < 45 -> "RARE"; rarityRoll < 50 -> "EPIC"; rarityRoll < 52 -> "LEGENDARY"; else -> "MYTHIC" }
         val grade = when (rarity) { "MYTHIC" -> 5; "LEGENDARY" -> 4; "EPIC" -> 3; "RARE" -> 2; else -> 1 }
-        val kind = listOf("ARMOR", "VAMPIRISM", "CRIT_DAMAGE", "CRIT_CHANCE").random()
+        val kind = listOf("ARMOR", "CRIT_DAMAGE", "CRIT_CHANCE").random()
         val type = listOf("RING","SHIELD","AMULET","HAT","HELMET","ARMOR","BOOTS").random()
         val id = System.currentTimeMillis() + Random.nextLong(1L, 100000L)
         artifactInventory.add(Artifact(id, rarity, kind, grade, type))
@@ -1126,8 +1132,9 @@ class MainActivity : Activity() {
 
     private fun artifactBonusDisplay(item: Artifact): String {
         val rarity = if (isEnglish) item.rarity else when (item.rarity) { "COMMON" -> "ОБЫЧНЫЙ"; "RARE" -> "РЕДКИЙ"; "EPIC" -> "ЭПИЧЕСКИЙ"; "LEGENDARY" -> "ЛЕГЕНДАРНЫЙ"; else -> "МИФИЧЕСКИЙ" }
-        val kind = if (isEnglish) item.kind.replace("_", " ") else when (item.kind) { "ARMOR" -> "БРОНЯ"; "VAMPIRISM" -> "ВАМПИРИЗМ"; "CRIT_DAMAGE" -> "КРИТ. УРОН"; else -> "ШАНС КРИТА" }
-        val value = when (item.kind) { "ARMOR" -> "+" + item.value * 3 + "%"; "VAMPIRISM" -> "+" + item.value * 1.5 + "%"; "CRIT_DAMAGE" -> "+" + item.value * 15 + "%"; else -> "+" + item.value + "%" }
+        val effectiveKind = if (item.kind == "VAMPIRISM") "ARMOR" else item.kind
+        val kind = if (isEnglish) effectiveKind.replace("_", " ") else when (effectiveKind) { "ARMOR" -> "БРОНЯ"; "CRIT_DAMAGE" -> "КРИТ. УРОН"; else -> "ШАНС КРИТА" }
+        val value = when (effectiveKind) { "ARMOR" -> "+" + item.value * 3 + "%"; "CRIT_DAMAGE" -> "+" + item.value * 15 + "%"; else -> "+" + item.value + "%" }
         return rarity + " · " + kind + " · " + value
     }
 
@@ -1137,8 +1144,29 @@ class MainActivity : Activity() {
         body.addView(TextView(this).apply { text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/" + artifactSlotCount; textSize = 12f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
         val chancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),dp(7),dp(8),dp(7)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat() } }
         chancePanel.addView(TextView(this).apply { text = if (isEnglish) "BOSS DROP CHANCE" else "ШАНС ВЫПАДЕНИЯ С БОССА"; textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
-        chancePanel.addView(TextView(this).apply { text = if (isEnglish) "TOTAL DROP 30% · RARITY WEIGHTS: COMMON 30 · RARE 15 · EPIC 5 · LEGENDARY 2 · MYTHIC 1" else "ОБЩИЙ ШАНС 30% · ВЕС РЕДКОСТИ: ОБЫЧНЫЙ 30 · РЕДКИЙ 15 · ЭПИЧЕСКИЙ 5 · ЛЕГЕНДАРНЫЙ 2 · МИФИЧЕСКИЙ 1"; textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 3 })
+        chancePanel.addView(TextView(this).apply { text = if (isEnglish) "TOTAL DROP 50% · RARITY WEIGHTS: COMMON 30 · RARE 15 · EPIC 5 · LEGENDARY 2 · MYTHIC 1" else "ОБЩИЙ ШАНС 50% · ВЕС РЕДКОСТИ: ОБЫЧНЫЙ 30 · РЕДКИЙ 15 · ЭПИЧЕСКИЙ 5 · ЛЕГЕНДАРНЫЙ 2 · МИФИЧЕСКИЙ 1"; textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 3 })
         body.addView(chancePanel,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(7) })
+        if (artifactSlotCount < 5) {
+            for (slot in (artifactSlotCount + 1)..5) {
+                val cost = if (slot == 4) 50 else 100
+                body.addView(makeButton(
+                    (if (isEnglish) "UNLOCK RELIC SLOT $slot · " else "ОТКРЫТЬ СЛОТ РЕЛИКВИИ $slot · ") + cost + (if (isEnglish) " RP" else " ОР"),
+                    false
+                ).apply {
+                    isEnabled = reincarnationPoints >= cost
+                    alpha = if (isEnabled) 1f else .45f
+                    setOnClickListener {
+                        if (reincarnationPoints >= cost && artifactSlotCount == slot - 1) {
+                            reincarnationPoints -= cost
+                            artifactSlotCount = slot
+                            saveGame()
+                            showEquipment()
+                            refreshUi()
+                        }
+                    }
+                }, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(4) })
+            }
+        }
         if (artifactInventory.isEmpty()) body.addView(TextView(this).apply { text = if (isEnglish) "No artifacts" else "Артефактов пока нет"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(8),dp(15),dp(8),dp(15)) })
         artifactInventory.sortedByDescending { it.id }.forEach { item ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6),dp(5),dp(6),dp(5)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat(); setStroke(dp(1),rarityColor(item.rarity)) } }
@@ -1181,12 +1209,12 @@ class MainActivity : Activity() {
         val cost = heroUpgradeCost(level,kind)
         val capped = kind == 1 && level >= 50
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(5),dp(6),dp(5)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(10).toFloat(); setStroke(dp(1),Color.rgb(38,58,91)) } }
-        val shownDescription = if (kind == 1) (if (isEnglish) "+0.1% · " else "+0,1% · ") + "%.1f".format(level.coerceAtMost(50) * .1) + (if (isEnglish) "/5% max" else "/5% максимум") else description
+        val shownDescription = if (kind == 1) (if (isEnglish) "+0.05% · " else "+0,05% · ") + "%.2f".format(level.coerceAtMost(50) * .05) + (if (isEnglish) "/2.5% max" else "/2,5% максимум") else if (kind == 4) (if (isEnglish) "+25 max HP · +3 HP/sec" else "+25 к макс. ОЗ · +3 ОЗ/с") else description
         row.addView(TextView(this).apply { text = title + " · " + level + "\n" + shownDescription; textSize = 10f; setTextColor(Color.rgb(210,220,239)); maxLines = 2 }, LinearLayout.LayoutParams(0,-2,1f))
-        row.addView(makeButton(if(capped) "MAX" else compactNumber(cost.toDouble()) + " зол.",false).apply { textSize = 9f; isEnabled = !capped; alpha = if(capped) .4f else 1f; setOnClickListener { buyHeroUpgrade(kind); showHero() } }, LinearLayout.LayoutParams(dp(84),dp(36)))
+        row.addView(makeButton(if(capped) "MAX" else compactNumber(cost.toDouble()) + " зол.",false).apply { textSize = 9f; isEnabled = !capped; alpha = if(capped) .4f else 1f; setOnClickListener { val keepY = pageScrollView?.scrollY ?: 0; buyHeroUpgrade(kind); showHero(keepY) } }, LinearLayout.LayoutParams(dp(84),dp(36)))
         body.addView(row,LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(4) })
     }
-    private fun showHero() {
+    private fun showHero(restoreScrollY: Int = 0) {
         clearPageViewReferences()
         val body = page(if (isEnglish) "HERO" else "ГЕРОЙ", "")
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(7),dp(8),dp(7)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(14).toFloat() } }
@@ -1238,6 +1266,7 @@ class MainActivity : Activity() {
         addHeroUpgradeCard(body,4,if(isEnglish) "VITALITY" else "ЖИВУЧЕСТЬ",if(isEnglish) "+25 max HP · +3 HP/sec" else "+25 к максимальному ОЗ · +3 ОЗ/с")
         addHeroUpgradeCard(body,5,if(isEnglish) "POWER" else "СИЛА",if(isEnglish) "+1% sword damage" else "+1% к урону мечей")
         showPage(body,3)
+        if (restoreScrollY > 0) pageScrollView?.post { pageScrollView?.scrollTo(0, restoreScrollY) }
     }
 
     private fun showBoss() {
@@ -1362,7 +1391,7 @@ class MainActivity : Activity() {
             val critical = Random.nextDouble() < critChance
             if (critical) damage = (damage * (1.5 + heroCritDamageLevel * 0.25 + artifactBonus("CRIT_DAMAGE") * 0.15)).roundToInt()
             bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
-            val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.001 + artifactBonus("VAMPIRISM") * 0.015).coerceAtMost(0.5)
+            val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.0005).coerceAtMost(0.025)
             if (vampirism > 0.0) heroHp = (heroHp + (damage * vampirism).roundToInt()).coerceAtMost(heroMaxHp())
             if (critical) Unit
         }
@@ -1548,6 +1577,8 @@ class MainActivity : Activity() {
             .putInt("heroCritDamageLevel", heroCritDamageLevel).putInt("heroCritChanceLevel", heroCritChanceLevel)
             .putString("artifacts", artifactInventory.joinToString(";") { it.id.toString() + "," + it.rarity + "," + it.kind + "," + it.value + "," + it.type })
             .putString("equippedArtifacts", equippedArtifactIds.joinToString(","))
+            .putInt("artifactSlotCount", artifactSlotCount)
+            .putInt("maxSwordTier", maxSwordTier)
             .putInt("heroSkillStrike", heroSkillStrike).putInt("heroSkillShield", heroSkillShield).putInt("heroSkillHeal", heroSkillHeal)
             .putString("swordEnhancements", swordEnhancements.joinToString(","))
             .putLong("spawnElapsed", spawnElapsed)
@@ -1599,8 +1630,10 @@ class MainActivity : Activity() {
                 if (id != null && value != null) artifactInventory.add(Artifact(id, parts[1], parts[2], value, type))
             }
         }
+        artifactSlotCount = prefs.getInt("artifactSlotCount", 3).coerceIn(3, 5)
+        maxSwordTier = prefs.getInt("maxSwordTier", 30).coerceIn(30, 1000)
         equippedArtifactIds.clear()
-        prefs.getString("equippedArtifacts", null)?.split(",")?.mapNotNull { it.toLongOrNull() }?.take(3)?.forEach { equippedArtifactIds.add(it) }
+        prefs.getString("equippedArtifacts", null)?.split(",")?.mapNotNull { it.toLongOrNull() }?.take(artifactSlotCount)?.forEach { equippedArtifactIds.add(it) }
         heroSkillStrike = prefs.getInt("heroSkillStrike", 0).coerceIn(0, 1_000_000)
         heroSkillShield = prefs.getInt("heroSkillShield", 0).coerceIn(0, 1_000_000)
         heroSkillHeal = prefs.getInt("heroSkillHeal", 0).coerceIn(0, 1_000_000)
