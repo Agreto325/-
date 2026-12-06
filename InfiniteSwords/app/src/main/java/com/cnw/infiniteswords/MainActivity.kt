@@ -797,7 +797,7 @@ class MainActivity : Activity() {
                 maxLines = 2
             })
             card.addView(details, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
-            val button = makeButton(if (capped) "MAX" else "$cost ЗОЛ.", index == 1).apply {
+            val button = makeButton(if (capped) "MAX" else compactNumber(cost.toDouble()) + " ЗОЛ.", index == 1).apply {
                 textSize = 10f
                 isEnabled = !capped
                 alpha = if (capped) .45f else 1f
