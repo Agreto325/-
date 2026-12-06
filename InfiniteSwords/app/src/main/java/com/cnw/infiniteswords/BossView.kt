@@ -276,7 +276,7 @@ class BossView(context: Context) : View(context) {
 
     private fun metalRect(c: Canvas, rect: RectF, radius: Float, dark: Int, light: Int) {
         p.style = Paint.Style.FILL
-        p.shader = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,0xFFDCE4EA.toInt(),light, dark,Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,intArrayOf(0xFFDCE4EA.toInt(),light,dark),null,Shader.TileMode.CLAMP)
         p.color = dark
         c.drawRoundRect(rect,radius,radius,p)
         p.shader = null
@@ -287,7 +287,7 @@ class BossView(context: Context) : View(context) {
 
     private fun metalOval(c: Canvas, rect: RectF, dark: Int, light: Int) {
         p.style = Paint.Style.FILL
-        p.shader = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,0xFFD8E1E9.toInt(),light,dark,Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,intArrayOf(0xFFD8E1E9.toInt(),light,dark),null,Shader.TileMode.CLAMP)
         p.color = dark; c.drawOval(rect,p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = dp(1f); p.color = 0x779BAFC2
         c.drawOval(rect,p); p.style = Paint.Style.FILL
