@@ -547,7 +547,6 @@ class MainActivity : Activity() {
     }
 
     private fun refreshUi() {
-        if (!::stats.isInitialized) return
         if (!::goldStat.isInitialized) return
         goldStat.text = (if (isEnglish) "◆ GOLD\n" else "◆ ЗОЛОТО\n") + compactNumber(coins)
         incomeStat.text = (if (isEnglish) "INCOME / SEC\n+" else "ДОХОД / С\n+") + compactNumber(passiveIncome())
