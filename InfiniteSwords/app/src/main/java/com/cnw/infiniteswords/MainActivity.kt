@@ -21,6 +21,7 @@ import kotlin.random.Random
 class MainActivity : Activity() {
     private val board = IntArray(25)
     private var isEnglish = false
+    private var languageCode = "ru"
     private var coins = 40.0
     private var shards = 0
     private var reincarnationPoints = 0
@@ -40,6 +41,12 @@ class MainActivity : Activity() {
     private var heroXp = 0
     private var heroVitalityLevel = 0
     private var heroPowerLevel = 0
+    private var heroArmorLevel = 0
+    private var heroVampirismLevel = 0
+    private var heroCritDamageLevel = 0
+    private var heroCritChanceLevel = 0
+    private val artifactInventory = mutableListOf<Artifact>()
+    private val equippedArtifactIds = linkedSetOf<Long>()
     private var heroSkillStrike = 0
     private var heroSkillShield = 0
     private var heroSkillHeal = 0
@@ -108,6 +115,7 @@ class MainActivity : Activity() {
     }
 
     private data class Boss(val name: String, val hp: Int, val armor: Int, val reward: Int)
+    private data class Artifact(val id: Long, val rarity: String, val kind: String, val value: Int)
     private val bossNames = listOf("ЖЕЛЕЗНЫЙ ГОЛЕМ", "ПЕПЕЛЬНЫЙ ЗМЕЙ", "ТИТАН ПУСТОТЫ", "ВЕЧНЫЙ ДРАКОН", "ПОЖИРАТЕЛЬ НЕБЕС")
 
     // Generate stats from the absolute encounter number: scaling never stops after a fixed boss list.
@@ -165,6 +173,8 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(14).toFloat() }
         }
         heroPanel.addView(heroView, LinearLayout.LayoutParams(dp(76), dp(86)))
+        heroView.contentDescription = if (isEnglish) "Open equipment" else "Открыть снаряжение"
+        heroView.setOnClickListener { showEquipment() }
         val heroInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10),0,0,0) }
         heroInfo.addView(heroStats)
         heroXpText = TextView(this).apply { textSize = 10f; setTextColor(Color.rgb(151, 174, 220)) }
@@ -407,11 +417,11 @@ class MainActivity : Activity() {
     }
 
     private fun highestLevel(): Int = board.maxOrNull()?.coerceAtLeast(1) ?: 1
-    private fun xpForNextLevel(): Int = 100 + (heroLevel - 1) * 50
+    private fun xpForNextLevel(): Int = (250L + (heroLevel - 1L) * 100L).coerceAtMost(1_000_000_000L).toInt()
     private fun heroMaxHp(): Int = 100 + heroVitalityLevel * 25 + (heroLevel - 1) * 10
 
     private fun awardBossExperience(bossIndex: Int) {
-        val earned = 50 + bossIndex * 45 + (bossWins.coerceAtLeast(0) * 15)
+        val earned = (45 + bossIndex * 35 + bossIndex * bossIndex * 3).coerceAtMost(1_000_000_000)
         heroXp += earned
         var levelsGained = 0
         while (heroXp >= xpForNextLevel()) {
@@ -434,16 +444,16 @@ class MainActivity : Activity() {
         // 2.25x tier growth guarantees a merge beats two parent swords; mastery carries forward.
         val base = board.filter { it > 0 }.sumOf { tier ->
             .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
-                (1.0 + masteryRanks(tier) * .06)
+                (1.0 + masteryRanks(tier) * .08)
         }
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { tier ->
-            tier.coerceAtMost(30).toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .09)
+            tier.coerceAtMost(30).toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .12)
         }
         val runDamage = base * (1.0 + damageLevel * .18) * reincarnationMultiplier
-        return runDamage.roundToInt().coerceAtLeast(1) + heroPowerLevel * 3 + (heroLevel - 1) * 2
+        return (runDamage * (1.0 + heroPowerLevel * 0.01)).roundToInt().coerceAtLeast(1) + (heroLevel - 1) * 2
     }
     private fun spawnIntervalMs(): Long = (30000L * .88.pow(speedLevel)).toLong().coerceAtLeast(9000L)
     private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceIn(0, 30)
@@ -523,7 +533,7 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::stats.isInitialized) return
-        stats.text = if (isEnglish) "◆ ${coins.toLong()} gold · +${"%.1f".format(passiveIncome())} gold/s   ✧ $shards shards   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   RP $reincarnationPoints" else "◆ ${coins.toLong()} зол. · +${"%.1f".format(passiveIncome())} зол./с   ✧ $shards оск.   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   ОР $reincarnationPoints"
+        stats.text = if (isEnglish) "◆ ${compactNumber(coins)} gold · +${"%.1f".format(passiveIncome())} gold/s   ✧ $shards shards   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   RP $reincarnationPoints" else "◆ ${compactNumber(coins)} зол. · +${"%.1f".format(passiveIncome())} зол./с   ✧ $shards оск.   ⚔ ${swordCount()}/25   ×${"%.2f".format(reincarnationMultiplier)}   ОР $reincarnationPoints"
         heroStats.text = if (isEnglish) "HERO · LEVEL $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УРОВЕНЬ $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
         heroXpText.text = if (isEnglish) "XP $heroXp / ${xpForNextLevel()} · NEXT LEVEL: +10 HP / +2 DAMAGE" else "ОПЫТ $heroXp / ${xpForNextLevel()} · СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
         heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
@@ -744,21 +754,15 @@ class MainActivity : Activity() {
             1 -> "Множитель урона мечей: ×${"%.2f".format(1.0 + damageLevel * .18)} → ×${"%.2f".format(1.0 + (damageLevel + 1) * .18)}. Каждый уровень добавляет 18% к базовому урону."
             2 -> "Множитель пассивного дохода: ×${"%.2f".format(1.0 + incomeLevel * .15)} → ×${"%.2f".format(1.0 + (incomeLevel + 1) * .15)}. Каждый уровень добавляет 15% к базовому доходу."
             3 -> "Максимальное здоровье: ${heroMaxHp()} → ${heroMaxHp() + 25} ОЗ. Восстановление: ${1 + heroVitalityLevel} → ${2 + heroVitalityLevel} ОЗ в секунду."
-            else -> "Дополнительный урон героя за удар: +${heroPowerLevel * 3} → +${(heroPowerLevel + 1) * 3}. Улучшение даёт ещё +3 урона."
+            else -> "Сила героя: +${heroPowerLevel}% → +${heroPowerLevel + 1}% к урону мечей."
         }
     }
 
     private fun showUpgrades() {
         val body = page("УЛУЧШЕНИЯ", "Компактная панель развития · покупка за золото.")
-        val levels = intArrayOf(speedLevel, damageLevel, incomeLevel, heroVitalityLevel, heroPowerLevel)
-        val names = arrayOf("СКОРОСТЬ ПОЯВЛЕНИЯ", "УРОН МЕЧЕЙ", "ПАССИВНЫЙ ДОХОД", "ЖИВУЧЕСТЬ ГЕРОЯ", "СИЛА ГЕРОЯ")
-        val shortInfo = arrayOf(
-            "Чаще появляются новые мечи",
-            "Увеличивает урон всего оружия",
-            "Больше золота каждую секунду",
-            "Больше здоровья и регенерации",
-            "Усиливает атаки героя"
-        )
+        val levels = intArrayOf(speedLevel, damageLevel, incomeLevel)
+        val names = arrayOf("СКОРОСТЬ ПОЯВЛЕНИЯ", "УРОН МЕЧЕЙ", "ПАССИВНЫЙ ДОХОД")
+        val shortInfo = arrayOf("Чаще появляются новые мечи", "Увеличивает урон всего оружия", "Больше золота каждую секунду")
         for (index in names.indices) {
             val cost = upgradeCost(levels[index], index + 1)
             val capped = index == 0 && spawnIntervalMs() <= 9000L
@@ -1046,11 +1050,19 @@ class MainActivity : Activity() {
         speedLevel = 0
         bossWins = 0
         bossHpLeft = -1
-        heroHp = 100
-        heroLevel = 1
-        heroXp = 0
+        manaCapacityLevel = 0
+        manaRegenLevel = 0
+        mana = 100.0
+        lastManaTimestamp = System.currentTimeMillis()
+        heroLevel = heroLevel.coerceAtLeast(1)
+        heroXp = heroXp.coerceIn(0, xpForNextLevel() - 1)
         heroVitalityLevel = 0
         heroPowerLevel = 0
+        heroArmorLevel = 0
+        heroVampirismLevel = 0
+        heroCritDamageLevel = 0
+        heroCritChanceLevel = 0
+        heroHp = heroMaxHp()
         strikeCooldown = 0
         shieldCooldown = 0
         healCooldown = 0
@@ -1350,7 +1362,12 @@ class MainActivity : Activity() {
             heroHp = (heroHp - incoming).coerceAtLeast(0)
             if (heroHp == 0) {
                 heroHp = (heroMaxHp() * .4).roundToInt().coerceAtLeast(1)
-                Toast.makeText(this, if (isEnglish) "Hero retreats. Boss damage is preserved." else "Герой отступил. Урон босса сохранён.", Toast.LENGTH_SHORT).show()
+                if (Random.nextBoolean()) {
+                    Toast.makeText(this, if (isEnglish) "Retreat: boss damage preserved (50% chance)." else "Отступление: урон босса сохранён!", Toast.LENGTH_SHORT).show()
+                } else {
+                    bossHpLeft = boss.hp
+                    Toast.makeText(this, if (isEnglish) "Retreat: the boss recovered its health." else "Отступление: босс восстановил здоровье.", Toast.LENGTH_SHORT).show()
+                }
             }
             if (strikeCooldown > 0) strikeCooldown--
             if (shieldCooldown > 0) shieldCooldown--
@@ -1418,6 +1435,16 @@ class MainActivity : Activity() {
                 connection?.disconnect()
             }
         }, "sword-ai-model-download").start()
+    }
+
+    private fun compactNumber(value: Double): String {
+        val units = listOf("K", "M", "B", "T", "Qa", "Qi")
+        if (value < 1000.0) return value.coerceAtLeast(0.0).roundToLong().toString()
+        var scaled = value
+        var unit = -1
+        while (scaled >= 1000.0 && unit < units.lastIndex) { scaled /= 1000.0; unit++ }
+        val digits = if (scaled >= 100.0) 0 else if (scaled >= 10.0) 1 else 2
+        return String.format(java.util.Locale.US, "%." + digits + "f", scaled) + units[unit]
     }
 
     private fun maxMana(): Double = 100.0 + manaCapacityLevel * 20.0
