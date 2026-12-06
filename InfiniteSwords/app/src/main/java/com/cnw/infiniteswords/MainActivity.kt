@@ -1107,8 +1107,10 @@ class MainActivity : Activity() {
         artifactInventory.filter { it.id in equippedArtifactIds && it.kind == kind }.sumOf { it.value.toDouble() }
 
     private fun rollArtifactDrop() {
-        val roll = Random.nextInt(100)
-        val rarity = when { roll < 30 -> "COMMON"; roll < 45 -> "RARE"; roll < 50 -> "EPIC"; roll < 52 -> "LEGENDARY"; roll < 53 -> "MYTHIC"; else -> return }
+        // Overall artifact drop chance is 30%; rarity values below are relative weights.
+        if (Random.nextInt(100) >= 30) return
+        val rarityRoll = Random.nextInt(53)
+        val rarity = when { rarityRoll < 30 -> "COMMON"; rarityRoll < 45 -> "RARE"; rarityRoll < 50 -> "EPIC"; rarityRoll < 52 -> "LEGENDARY"; else -> "MYTHIC" }
         val grade = when (rarity) { "MYTHIC" -> 5; "LEGENDARY" -> 4; "EPIC" -> 3; "RARE" -> 2; else -> 1 }
         val kind = listOf("ARMOR", "VAMPIRISM", "CRIT_DAMAGE", "CRIT_CHANCE").random()
         val type = listOf("RING","SHIELD","AMULET","HAT","HELMET","ARMOR","BOOTS").random()
@@ -1138,7 +1140,7 @@ class MainActivity : Activity() {
         body.addView(TextView(this).apply { text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/3"; textSize = 12f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
         val chancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),dp(7),dp(8),dp(7)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat() } }
         chancePanel.addView(TextView(this).apply { text = if (isEnglish) "BOSS DROP CHANCE" else "ШАНС ВЫПАДЕНИЯ С БОССА"; textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
-        chancePanel.addView(TextView(this).apply { text = if (isEnglish) "COMMON 30% · RARE 15% · EPIC 5% · LEGENDARY 2% · MYTHIC 1%" else "ОБЫЧНЫЙ 30% · РЕДКИЙ 15% · ЭПИЧЕСКИЙ 5% · ЛЕГЕНДАРНЫЙ 2% · МИФИЧЕСКИЙ 1%"; textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 3 })
+        chancePanel.addView(TextView(this).apply { text = if (isEnglish) "TOTAL DROP 30% · RARITY WEIGHTS: COMMON 30 · RARE 15 · EPIC 5 · LEGENDARY 2 · MYTHIC 1" else "ОБЩИЙ ШАНС 30% · ВЕС РЕДКОСТИ: ОБЫЧНЫЙ 30 · РЕДКИЙ 15 · ЭПИЧЕСКИЙ 5 · ЛЕГЕНДАРНЫЙ 2 · МИФИЧЕСКИЙ 1"; textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 3 })
         body.addView(chancePanel,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(7) })
         if (artifactInventory.isEmpty()) body.addView(TextView(this).apply { text = if (isEnglish) "No artifacts" else "Артефактов пока нет"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(8),dp(15),dp(8),dp(15)) })
         artifactInventory.sortedByDescending { it.id }.forEach { item ->
