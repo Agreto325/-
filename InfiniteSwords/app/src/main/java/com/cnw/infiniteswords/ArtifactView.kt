@@ -67,7 +67,7 @@ class ArtifactView(context: Context, private val type: String, private val rarit
             }
             "HELMET" -> {
                 p.shader=null; p.color=frame
-                val helm=Path().apply { moveTo(cx-unit,cy+unit*.55f); lineTo(cx-unit*.85f,cy-unit*.35f); quadraticTo(cx,cy-unit*1.35f,cx+unit*.85f,cy-unit*.35f); lineTo(cx+unit,cy+unit*.55f); lineTo(cx+unit*.25f,cy+unit*.38f); lineTo(cx,cy+unit*.9f); lineTo(cx-unit*.25f,cy+unit*.38f); close() }
+                val helm=Path().apply { moveTo(cx-unit,cy+unit*.55f); lineTo(cx-unit*.85f,cy-unit*.35f); quadTo(cx,cy-unit*1.35f,cx+unit*.85f,cy-unit*.35f); lineTo(cx+unit,cy+unit*.55f); lineTo(cx+unit*.25f,cy+unit*.38f); lineTo(cx,cy+unit*.9f); lineTo(cx-unit*.25f,cy+unit*.38f); close() }
                 canvas.drawPath(helm,p); p.color=0xFF18243B.toInt(); canvas.drawRoundRect(cx-unit*.55f,cy-unit*.05f,cx+unit*.55f,cy+unit*.25f,d(4f),d(4f),p)
             }
             "ARMOR" -> {
