@@ -614,6 +614,7 @@ class MainActivity : Activity() {
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun page(title: String, subtitle: String): LinearLayout {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -626,12 +627,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(8))
-        })
-        if (subtitle.isNotBlank()) body.addView(TextView(this).apply {
-            text = translateText(subtitle)
-            textSize = 10f; setTextColor(Color.rgb(165,184,224)); gravity = Gravity.CENTER
-            setPadding(0,0,0,dp(7)); maxLines = 1
+            setPadding(0, dp(7), 0, dp(6))
         })
         return body
     }
