@@ -217,7 +217,7 @@ class SwordCellView(
 
     private fun tint(level: Int, alpha: Int, seed: Int = variantSeed): Int {
         // Per-cell hue offset prevents two swords of the same tier from sharing a tint.
-        val hue = ((level * 41 + kotlin.math.abs(seed % 360)) % 360).toFloat()
+        val hue = ((level * 41 + kotlin.math.abs(seed % 360) * 137) % 360).toFloat()
         val saturation = if (level >= 21) .72f else if (level >= 8) .48f else .30f
         val value = if (level >= 21) .96f else .78f
         return Color.HSVToColor(alpha.coerceIn(0,255), floatArrayOf(hue,saturation,value))
