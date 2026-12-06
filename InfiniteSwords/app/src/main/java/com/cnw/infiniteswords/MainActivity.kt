@@ -56,6 +56,8 @@ class MainActivity : Activity() {
     private var healCooldown = 0
     private var shieldCharges = 0
     private var bossAnimHitNext = false
+    private var bossAnimCriticalNext = false
+    private var bossAnimAbilityNext: String? = null
     private var bossAnimAttackNext = false
     private val swordEnhancements = IntArray(1001)
     private var selectedSwordTier = 1
@@ -1077,6 +1079,8 @@ class MainActivity : Activity() {
         healCooldown = 0
         shieldCharges = 0
         bossAnimHitNext = false
+        bossAnimCriticalNext = false
+        bossAnimAbilityNext = null
         bossAnimAttackNext = false
         spawnElapsed = 0L
         selected = -1
@@ -1279,7 +1283,8 @@ class MainActivity : Activity() {
         val body = page("АРЕНА БОССОВ", "")
         val bossArt = BossView(this).apply {
             setBoss(bossWins)
-            if (bossAnimHitNext) playHit()
+            if (bossAnimCriticalNext) playCritical() else if (bossAnimHitNext) playHit()
+            bossAnimAbilityNext?.let { playAbility(it) }
             if (bossAnimAttackNext) playAttack()
         }
         bossView = bossArt
@@ -1321,7 +1326,7 @@ class MainActivity : Activity() {
         body.addView(bossStatus)
         body.addView(makeButton(if (isEnglish) "⚔ QUICK STRIKE" else "⚔ БЫСТРЫЙ УДАР", true).apply {
             setOnClickListener {
-                resolveHeroAction(boss, bossArt, 1.0)
+                resolveHeroAction(boss, bossArt, 1.0, effect = "QUICK")
                 showBoss()
             }
         }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
@@ -1333,7 +1338,7 @@ class MainActivity : Activity() {
             isEnabled = heroSkillStrike > 0 && strikeCooldown == 0 && mana >= strikeManaCost()
             alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
-                if (spendMana(strikeManaCost())) resolveHeroAction(boss, bossArt, 3.0 + heroSkillStrike * .75, 2)
+                if (spendMana(strikeManaCost())) resolveHeroAction(boss, bossArt, 3.0 + heroSkillStrike * .75, 2, "ARCANE")
                 showBoss()
             }
         }
@@ -1350,7 +1355,7 @@ class MainActivity : Activity() {
                 if (!spendMana(shieldManaCost())) return@setOnClickListener
                 shieldCharges = 1
                 shieldCooldown = 4
-                resolveHeroAction(boss, bossArt, 0.0)
+                resolveHeroAction(boss, bossArt, 0.0, effect = "SHIELD")
                 showBoss()
             }
         }
@@ -1368,7 +1373,7 @@ class MainActivity : Activity() {
                 val heal = (heroMaxHp() * (.25 + heroSkillHeal * .05)).roundToInt()
                 heroHp = (heroHp + heal).coerceAtMost(heroMaxHp())
                 healCooldown = 4
-                resolveHeroAction(boss, bossArt, 0.0)
+                resolveHeroAction(boss, bossArt, 0.0, effect = "HEAL")
                 showBoss()
             }
         }
@@ -1384,8 +1389,10 @@ class MainActivity : Activity() {
         showPage(body, 4)
     }
 
-    private fun resolveHeroAction(boss: Boss, bossArt: BossView, multiplier: Double, cooldown: Int = 0) {
+    private fun resolveHeroAction(boss: Boss, bossArt: BossView, multiplier: Double, cooldown: Int = 0, effect: String? = null) {
         bossAnimHitNext = multiplier > 0.0
+        bossAnimCriticalNext = false
+        bossAnimAbilityNext = effect
         bossAnimAttackNext = false
         if (multiplier > 0.0) {
             var damage = ((totalDamage() * multiplier).roundToInt() - boss.armor).coerceAtLeast(1)
@@ -1395,7 +1402,7 @@ class MainActivity : Activity() {
             bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
             val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.0005).coerceAtMost(0.025)
             if (vampirism > 0.0) heroHp = (heroHp + (damage * vampirism).roundToInt()).coerceAtMost(heroMaxHp())
-            if (critical) Unit
+            if (critical) bossAnimCriticalNext = true
         }
         if (bossHpLeft > 0) {
             bossAnimAttackNext = true
