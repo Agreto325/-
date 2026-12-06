@@ -123,7 +123,7 @@ class BossView(context: Context) : GLSurfaceView(context) {
         }
         fun attack(){attackTime=1.1f}
         fun ability(kind:String) {
-            effectKind=when(kind.uppercase()) { "SHIELD","AEGIS"->"SHIELD";"HEAL","VITAL"->"HEAL";"CRITICAL"->"CRITICAL";else->"ARCANE" }
+            effectKind=when(kind.uppercase()) { "SHIELD","AEGIS"->"SHIELD";"HEAL","VITAL"->"HEAL";"CRITICAL"->"CRITICAL";"QUICK","SLASH"->"QUICK";else->"ARCANE" }
             buildEffect(effectKind);effectTime=1.25f
         }
         private fun buildBoss() {
