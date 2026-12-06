@@ -25,6 +25,8 @@ class BossView(context: Context) : GLSurfaceView(context) {
     fun playAbility(kind: String) { queueEvent { bossRenderer.ability(kind) } }
     fun pauseAnimation() { onPause() }
     fun resumeAnimation() { onResume() }
+    fun pauseAnimation() { onPause() }
+    fun resumeAnimation() { onResume() }
 
     private class BossRenderer : Renderer {
         private var program=0; private var pos=0; private var col=0; private var mvpLoc=0
@@ -186,9 +188,36 @@ class BossView(context: Context) : GLSurfaceView(context) {
                 fun p(t:Double,u:Double)=floatArrayOf(x+(r*cos(t)*cos(u)).toFloat(),y+(r*sin(t)).toFloat(),z+(r*cos(t)*sin(u)).toFloat())
                 quad(p(a,q),p(a,qq),p(aa,qq),p(aa,q),k)}
         }
-        fun cylinder(x:Float,y:Float,z:Float,r:Float,h:Float,k:FloatArray){for(i in 0 until 10){val a=i*2*PI/10;val q=(i+1)*2*PI/10;val p=floatArrayOf(x+(cos(a)*r).toFloat(),y-h/2,z+(sin(a)*r).toFloat());val n=floatArrayOf(x+(cos(q)*r).toFloat(),y-h/2,z+(sin(q)*r).toFloat());val n2=floatArrayOf(n[0],y+h/2,n[2]);val p2=floatArrayOf(p[0],y+h/2,p[2]);quad(p,n,n2,p2,k)}}
-        fun cone(x:Float,y:Float,z:Float,r:Float,h:Float,k:FloatArray){val tip=floatArrayOf(x,y+h/2,z);for(i in 0 until 9){val a=i*2*PI/9;val q=(i+1)*2*PI/9;val p=floatArrayOf(x+(cos(a)*r).toFloat(),y-h/2,z+(sin(a)*r).toFloat());val n=floatArrayOf(x+(cos(q)*r).toFloat(),y-h/2,z+(sin(q)*r).toFloat());tri(p,n,tip,k)}}
-        fun torus(x:Float,y:Float,z:Float,r:Float,t:Float,k:FloatArray){for(i in 0 until 36)for(j in 0 until 8){fun p(a:Double,b:Double)=floatArrayOf(x+((r+t*cos(b))*cos(a)).toFloat(),y+(t*sin(b)).toFloat(),z+((r+t*cos(b))*sin(a)).toFloat());val a=i*2*PI/36;val aa=(i+1)*2*PI/36;val b=j*2*PI/8;val bb=(j+1)*2*PI/8;quad(p(a,b),p(aa,b),p(aa,bb),p(a,bb),k)}}
+        fun cylinder(x:Float,y:Float,z:Float,r:Float,h:Float,k:FloatArray) {
+            for(i in 0 until 10) {
+                val a=i*2*PI/10; val q=(i+1)*2*PI/10
+                val p0=floatArrayOf(x+(cos(a)*r).toFloat(),y-h/2,z+(sin(a)*r).toFloat())
+                val p1=floatArrayOf(x+(cos(q)*r).toFloat(),y-h/2,z+(sin(q)*r).toFloat())
+                val p2=floatArrayOf(p1[0],y+h/2,p1[2]); val p3=floatArrayOf(p0[0],y+h/2,p0[2])
+                quad(p0,p1,p2,p3,k)
+            }
+        }
+        fun cone(x:Float,y:Float,z:Float,r:Float,h:Float,k:FloatArray) {
+            val tip=floatArrayOf(x,y+h/2,z)
+            for(i in 0 until 9) {
+                val a=i*2*PI/9; val q=(i+1)*2*PI/9
+                val p0=floatArrayOf(x+(cos(a)*r).toFloat(),y-h/2,z+(sin(a)*r).toFloat())
+                val p1=floatArrayOf(x+(cos(q)*r).toFloat(),y-h/2,z+(sin(q)*r).toFloat())
+                tri(p0,p1,tip,k)
+            }
+        }
+        fun torus(x:Float,y:Float,z:Float,r:Float,t:Float,k:FloatArray) {
+            for(i in 0 until 36) for(j in 0 until 8) {
+                fun point(a:Double,b:Double):FloatArray = floatArrayOf(
+                    x+((r+t*cos(b))*cos(a)).toFloat(),
+                    y+(t*sin(b)).toFloat(),
+                    z+((r+t*cos(b))*sin(a)).toFloat()
+                )
+                val a=i*2*PI/36; val aa=(i+1)*2*PI/36
+                val b=j*2*PI/8; val bb=(j+1)*2*PI/8
+                quad(point(a,b),point(aa,b),point(aa,bb),point(a,bb),k)
+            }
+        }
         fun wing(s:Float,x:Float,z:Float,k:FloatArray){val root=floatArrayOf(s*.28f,.28f,z);val tip=floatArrayOf(s*1.65f,1.05f,z-.12f);val low=floatArrayOf(s*1.25f,-.25f,z+.08f);val inner=floatArrayOf(s*.55f,-.1f,z+.12f);tri(root,tip,low,k);tri(root,low,inner,k)}
         fun tentacle(x:Float,y:Float,z:Float,len:Float,k:FloatArray){var px=x;var py=y;for(i in 0..4){val nx=x+sin(i*.7f)*.38f;val ny=y-len*(i+1)/5f;cylinder((px+nx)/2f,(py+ny)/2f,z,.07f,hypot(nx-px,ny-py)+.06f,k);px=nx;py=ny};sphere(px,py,z,.08f,k)}
         fun data()=v.toFloatArray()
