@@ -1099,6 +1099,68 @@ class MainActivity : Activity() {
         showPage(body, 3)
     }
 
+    private fun artifactBonus(kind: String): Double =
+        artifactInventory.filter { it.id in equippedArtifactIds && it.kind == kind }.sumOf { it.value.toDouble() }
+
+    private fun rollArtifactDrop() {
+        if (Random.nextInt(100) >= 35) {
+            Toast.makeText(this, if (isEnglish) "No artifact dropped this time." else "Артефакт в этот раз не выпал.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val roll = Random.nextInt(100)
+        val rarity = when { roll < 2 -> "MYTHIC"; roll < 7 -> "LEGENDARY"; roll < 22 -> "EPIC"; roll < 52 -> "RARE"; else -> "COMMON" }
+        val grade = when (rarity) { "MYTHIC" -> 5; "LEGENDARY" -> 4; "EPIC" -> 3; "RARE" -> 2; else -> 1 }
+        val kind = listOf("ARMOR", "VAMPIRISM", "CRIT_DAMAGE", "CRIT_CHANCE")[Random.nextInt(4)]
+        val id = System.currentTimeMillis() + Random.nextLong(1L, 100000L)
+        artifactInventory.add(Artifact(id, rarity, kind, grade))
+        saveGame()
+        Toast.makeText(this, "✦ " + rarity + " · " + kind, Toast.LENGTH_LONG).show()
+    }
+
+    private fun artifactBonusDisplay(item: Artifact): String {
+        val rarity = if (isEnglish) item.rarity else when (item.rarity) { "COMMON" -> "ОБЫЧНЫЙ"; "RARE" -> "РЕДКИЙ"; "EPIC" -> "ЭПИЧЕСКИЙ"; "LEGENDARY" -> "ЛЕГЕНДАРНЫЙ"; else -> "МИФИЧЕСКИЙ" }
+        val kind = if (isEnglish) item.kind.replace("_", " ") else when (item.kind) { "ARMOR" -> "БРОНЯ"; "VAMPIRISM" -> "ВАМПИРИЗМ"; "CRIT_DAMAGE" -> "КРИТ. УРОН"; else -> "ШАНС КРИТА" }
+        val value = when (item.kind) { "ARMOR" -> "+" + item.value * 3 + "%"; "VAMPIRISM" -> "+" + item.value * 1.5 + "%"; "CRIT_DAMAGE" -> "+" + item.value * 15 + "%"; else -> "+" + item.value + "%" }
+        return rarity + " · " + kind + " · " + value
+    }
+
+    private fun showEquipment() {
+        val body = page(if (isEnglish) "EQUIPMENT" else "СНАРЯЖЕНИЕ", if (isEnglish) "Equip up to three boss artifacts." else "Экипируй до трёх артефактов боссов.")
+        body.addView(TextView(this).apply { text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/3"; textSize = 14f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
+        if (artifactInventory.isEmpty()) body.addView(TextView(this).apply { text = if (isEnglish) "No artifacts yet. Boss drop chance: 35%." else "Артефактов пока нет. Шанс выпадения с босса: 35%."; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(8),dp(25),dp(8),dp(25)) })
+        artifactInventory.sortedByDescending { it.id }.forEach { item ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(6),dp(6),dp(6)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat(); setStroke(dp(1), when(item.rarity) { "MYTHIC" -> Color.MAGENTA; "LEGENDARY" -> Color.YELLOW; "EPIC" -> Color.rgb(160,100,255); "RARE" -> Color.CYAN; else -> Color.GRAY }) } }
+            row.addView(TextView(this).apply { text = artifactBonusDisplay(item); textSize = 10f; setTextColor(Color.WHITE); maxLines = 2 }, LinearLayout.LayoutParams(0,-2,1f))
+            val equipped = item.id in equippedArtifactIds
+            row.addView(makeButton(if (equipped) (if (isEnglish) "UNEQUIP" else "СНЯТЬ") else (if (isEnglish) "EQUIP" else "НАДЕТЬ"), equipped).apply { textSize = 9f; setOnClickListener { if (equipped) equippedArtifactIds.remove(item.id) else if (equippedArtifactIds.size < 3) equippedArtifactIds.add(item.id) else Toast.makeText(this@MainActivity, if (isEnglish) "Only 3 slots." else "Доступно только 3 слота.", Toast.LENGTH_SHORT).show(); saveGame(); showEquipment() } }, LinearLayout.LayoutParams(dp(78),dp(36)))
+            body.addView(row, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(5) })
+        }
+        body.addView(makeButton(if (isEnglish) "BACK TO HERO" else "НАЗАД К ГЕРОЮ", false).apply { setOnClickListener { showHero() } }, LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin = dp(10) })
+        showPage(body,3)
+    }
+
+    private fun heroUpgradeCost(level: Int, kind: Int): Long {
+        val base = intArrayOf(150,175,190,190,165,195)[kind]
+        return (base * (level + 1.0).pow(2.0) * 1.12.pow(level.toDouble())).coerceAtMost(9_000_000_000_000_000.0).roundToLong()
+    }
+
+    private fun buyHeroUpgrade(kind: Int) {
+        val level = when(kind) { 0 -> heroArmorLevel; 1 -> heroVampirismLevel; 2 -> heroCritDamageLevel; 3 -> heroCritChanceLevel; 4 -> heroVitalityLevel; else -> heroPowerLevel }
+        val cost = heroUpgradeCost(level,kind)
+        if (coins < cost.toDouble()) { Toast.makeText(this, if (isEnglish) "Not enough gold." else "Недостаточно золота.", Toast.LENGTH_SHORT).show(); return }
+        coins -= cost.toDouble()
+        when(kind) { 0 -> heroArmorLevel++; 1 -> heroVampirismLevel++; 2 -> heroCritDamageLevel++; 3 -> heroCritChanceLevel++; 4 -> { heroVitalityLevel++; heroHp = (heroHp + 25).coerceAtMost(heroMaxHp()) }; else -> heroPowerLevel++ }
+        saveGame(); refreshUi()
+    }
+
+    private fun addHeroUpgradeCard(body: LinearLayout, kind: Int, title: String, description: String) {
+        val level = when(kind) { 0 -> heroArmorLevel; 1 -> heroVampirismLevel; 2 -> heroCritDamageLevel; 3 -> heroCritChanceLevel; 4 -> heroVitalityLevel; else -> heroPowerLevel }
+        val cost = heroUpgradeCost(level,kind)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(5),dp(6),dp(5)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(10).toFloat(); setStroke(dp(1),Color.rgb(38,58,91)) } }
+        row.addView(TextView(this).apply { text = title + " · " + level + "\n" + description; textSize = 10f; setTextColor(Color.rgb(210,220,239)); maxLines = 2 }, LinearLayout.LayoutParams(0,-2,1f))
+        row.addView(makeButton(compactNumber(cost.toDouble()) + " зол.",false).apply { textSize = 9f; setOnClickListener { buyHeroUpgrade(kind); showHero() } }, LinearLayout.LayoutParams(dp(84),dp(36)))
+        body.addView(row,LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(4) })
+    }
     private fun showHero() {
         clearPageViewReferences()
         val body = page("ГЕРОЙ", "Твой воин становится сильнее после каждой победы над боссом.")
@@ -1527,6 +1589,10 @@ class MainActivity : Activity() {
             .putLong("lastManaTimestamp", lastManaTimestamp)
             .putInt("heroHp", heroHp).putInt("heroLevel", heroLevel).putInt("heroXp", heroXp)
             .putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
+            .putInt("heroArmorLevel", heroArmorLevel).putInt("heroVampirismLevel", heroVampirismLevel)
+            .putInt("heroCritDamageLevel", heroCritDamageLevel).putInt("heroCritChanceLevel", heroCritChanceLevel)
+            .putString("artifacts", artifactInventory.joinToString(";") { it.id.toString() + "," + it.rarity + "," + it.kind + "," + it.value })
+            .putString("equippedArtifacts", equippedArtifactIds.joinToString(","))
             .putInt("heroSkillStrike", heroSkillStrike).putInt("heroSkillShield", heroSkillShield).putInt("heroSkillHeal", heroSkillHeal)
             .putString("swordEnhancements", swordEnhancements.joinToString(","))
             .putLong("spawnElapsed", spawnElapsed)
@@ -1562,6 +1628,21 @@ class MainActivity : Activity() {
         applyOfflineManaRegen()
         heroVitalityLevel = prefs.getInt("heroVitalityLevel", 0).coerceIn(0, 1_000_000)
         heroPowerLevel = prefs.getInt("heroPowerLevel", 0).coerceIn(0, 1_000_000)
+        heroArmorLevel = prefs.getInt("heroArmorLevel", 0).coerceIn(0, 1_000_000)
+        heroVampirismLevel = prefs.getInt("heroVampirismLevel", 0).coerceIn(0, 1_000_000)
+        heroCritDamageLevel = prefs.getInt("heroCritDamageLevel", 0).coerceIn(0, 1_000_000)
+        heroCritChanceLevel = prefs.getInt("heroCritChanceLevel", 0).coerceIn(0, 1_000_000)
+        artifactInventory.clear()
+        prefs.getString("artifacts", null)?.split(";")?.forEach { token ->
+            val parts = token.split(",")
+            if (parts.size == 4) {
+                val id = parts[0].toLongOrNull()
+                val value = parts[3].toIntOrNull()
+                if (id != null && value != null) artifactInventory.add(Artifact(id, parts[1], parts[2], value))
+            }
+        }
+        equippedArtifactIds.clear()
+        prefs.getString("equippedArtifacts", null)?.split(",")?.mapNotNull { it.toLongOrNull() }?.take(3)?.forEach { equippedArtifactIds.add(it) }
         heroSkillStrike = prefs.getInt("heroSkillStrike", 0).coerceIn(0, 1_000_000)
         heroSkillShield = prefs.getInt("heroSkillShield", 0).coerceIn(0, 1_000_000)
         heroSkillHeal = prefs.getInt("heroSkillHeal", 0).coerceIn(0, 1_000_000)
