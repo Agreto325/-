@@ -4,6 +4,7 @@ import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 data class SwordDesign(
     val bladeWidth: Float, val bladeLength: Float, val tipShape: Float,
@@ -20,9 +21,9 @@ class LocalSwordAI private constructor(
     fun design(tier: Int, seed: Int, masteryRank: Int = 0): SwordDesign {
         val safeSeed = seed.toLong().and(0x7fffffffL)
         val seedValue = (safeSeed % 1_000_000L) / 1_000_000.0
-        val baseTier = tier.coerceIn(1, 30)
+        val baseTier = tier.coerceIn(1, 1000)
         val rank = masteryRank.coerceIn(0, 100)
-        val stage = (baseTier + rank / 3).coerceIn(1, 30)
+        val stage = (baseTier + rank / 3).coerceIn(1, 1000)
         val input = floatArrayOf(
             (stage / 30.0).toFloat(), seedValue.toFloat(),
             sin(2.0 * PI * seedValue).toFloat(), cos(2.0 * PI * seedValue).toFloat()
@@ -30,11 +31,17 @@ class LocalSwordAI private constructor(
         val hidden = FloatArray(b1.size) { j ->
             kotlin.math.tanh(b1[j] + input.indices.sumOf { i -> (input[i] * w1[i][j]).toDouble() }).toFloat()
         }
-        val out = FloatArray(b2.size) { j ->
+        val neuralOut = FloatArray(b2.size) { j ->
             val z = b2[j] + hidden.indices.sumOf { i -> (hidden[i] * w2[i][j]).toDouble() }
             (1.0 / (1.0 + kotlin.math.exp(-z))).toFloat()
         }
-        val variant = (safeSeed % 5L).toInt()
+        // Keep the neural network's style influence, while injecting a broad,
+        // deterministic seed-driven design space so previews do not repeat.
+        val variation = Random(safeSeed.toInt())
+        val out = FloatArray(neuralOut.size) { i ->
+            neuralOut[i] * .42f + variation.nextFloat() * .58f
+        }
+        val variant = (safeSeed % 12L).toInt()
         val width: Float
         val length: Float
         val curve: Float
