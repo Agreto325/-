@@ -56,8 +56,8 @@ impl Game {
     fn shop_max(&self)->u32 {self.highest().saturating_sub(2).min(self.s.max_sword_tier)}
     fn upgrade_cost(&self,level:u32,kind:usize)->f64 {let base=[150.0,180.0,140.0,165.0,195.0][kind];(base*(level as f64+1.0).powi(2)*1.12f64.powf(level as f64)).min(9e15)}
     fn hero_upgrade_cost(&self,level:u32,kind:usize)->f64 {let base=[150.0,175.0,190.0,190.0,165.0,195.0][kind];(base*(level as f64+1.0).powi(2)*1.12f64.powf(level as f64)).min(9e15)}
-    fn spawn(&mut self) { if let Some(i)=self.s.board.iter().position(|&x|x==0){let tier=self.highest().saturating_sub(5).max(1).min(self.s.max_sword_tier);self.s.board[i]=tier;self.s.seed=self.s.seed.wrapping_mul(6364136223846793005).wrapping_add(1);}}
-    fn buy_sword(&mut self,tier:u32) {if tier==0||tier>self.shop_max(){self.notice="TIER LOCKED".into();return}let cost=self.cost(tier);if self.s.coins<cost{self.notice="NOT ENOUGH GOLD".into();return}if let Some(i)=self.s.board.iter().position(|&x|x==0){self.s.coins-=cost;self.s.board[i]=tier;self.notice=format!("TIER {} SUMMONED",tier);}else{self.notice="BOARD IS FULL".into();}}
+    fn spawn(&mut self) {let empty:Vec<usize>=self.s.board.iter().enumerate().filter_map(|(i,&v)|if v==0{Some(i)}else{None}).collect();if !empty.is_empty(){let n=(self.next_random() as usize)%empty.len();let tier=self.highest().saturating_sub(5).max(1).min(self.s.max_sword_tier);self.s.board[empty[n]]=tier;}}
+    fn buy_sword(&mut self,tier:u32) {if tier==0||tier>self.shop_max(){self.notice="TIER LOCKED".into();return}let cost=self.cost(tier);if self.s.coins<cost{self.notice="NOT ENOUGH GOLD".into();return}let empty:Vec<usize>=self.s.board.iter().enumerate().filter_map(|(i,&v)|if v==0{Some(i)}else{None}).collect();if !empty.is_empty(){let i=empty[(self.next_random() as usize)%empty.len()];self.s.coins-=cost;self.s.board[i]=tier;self.notice=format!("TIER {} SUMMONED",tier);}else{self.notice="BOARD IS FULL".into();}}
     fn click_cell(&mut self,i:usize){if i>=N{return}let selected=self.s.selected;if selected==usize::MAX{if self.s.board[i]>0{self.s.selected=i;}return}if selected==i{self.s.selected=usize::MAX;return}
         let a=self.s.board[selected];let b=self.s.board[i];
         if a>0 && b==a {self.s.board[i]=a.saturating_add(1).min(self.s.max_sword_tier);self.s.board[selected]=0;self.s.selected=usize::MAX;self.s.coins+=3.0*(a+1) as f64;self.notice="SWORDS MERGED".into();}
@@ -90,7 +90,7 @@ impl Game {
 }
 
 fn save_path()->Option<PathBuf>{directories::ProjectDirs::from("com","CNW","InfiniteSwords3D").map(|p|p.data_dir().join("save.json"))}
-fn load()->Save{let mut s=save_path().and_then(|p|fs::read_to_string(p).ok()).and_then(|v|serde_json::from_str::<Save>(&v).ok()).unwrap_or_default();if s.mastery.len()<1001{s.mastery.resize(1001,0);}s.board.iter_mut().for_each(|v|*v=(*v).min(s.max_sword_tier.max(30)));s}
+fn load()->Save{let mut s=save_path().and_then(|p|fs::read_to_string(p).ok()).and_then(|v|serde_json::from_str::<Save>(&v).ok()).unwrap_or_default();if s.mastery.len()<1001{s.mastery.resize(1001,0);}let cap=s.max_sword_tier.max(30);s.board.iter_mut().for_each(|v|*v=(*v).min(cap));s}
 fn now_seconds()->u64{std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()}
 fn money(v:f64)->String{if v>=1e12{format!("{:0.2}T",v/1e12)}else if v>=1e9{format!("{:0.2}B",v/1e9)}else if v>=1e6{format!("{:0.2}M",v/1e6)}else if v>=1e3{format!("{:0.1}K",v/1e3)}else{format!("{:0.0}",v)}}
 fn panel(x:f32,y:f32,w:f32,h:f32,c:Color){draw_rectangle(x,y,w,h,Color::new(c.r,c.g,c.b,0.95));draw_rectangle_lines(x,y,w,h,1.0,Color::new(0.25,0.36,0.56,1.0));}
