@@ -1153,7 +1153,7 @@ class MainActivity : Activity() {
                     (if (isEnglish) "UNLOCK RELIC SLOT $slot · " else "ОТКРЫТЬ СЛОТ РЕЛИКВИИ $slot · ") + cost + (if (isEnglish) " RP" else " ОР"),
                     false
                 ).apply {
-                    isEnabled = reincarnationPoints >= cost
+                    isEnabled = slot == artifactSlotCount + 1 && reincarnationPoints >= cost
                     alpha = if (isEnabled) 1f else .45f
                     setOnClickListener {
                         if (reincarnationPoints >= cost && artifactSlotCount == slot - 1) {
@@ -1627,7 +1627,10 @@ class MainActivity : Activity() {
                 val id = parts[0].toLongOrNull()
                 val value = parts[3].toIntOrNull()
                 val type = if (parts.size >= 5) parts[4] else "RING"
-                if (id != null && value != null) artifactInventory.add(Artifact(id, parts[1], parts[2], value, type))
+                if (id != null && value != null) {
+                    val migratedKind = if (parts[2] == "VAMPIRISM") "ARMOR" else parts[2]
+                    artifactInventory.add(Artifact(id, parts[1], migratedKind, value, type))
+                }
             }
         }
         artifactSlotCount = prefs.getInt("artifactSlotCount", 3).coerceIn(3, 5)
