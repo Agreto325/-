@@ -198,6 +198,14 @@ class MainActivity : Activity() {
             setPadding(0, dp(7), 0, dp(6))
         }
         root.addView(boardTitle, LinearLayout.LayoutParams(-1, -2))
+        root.addView(makeButton(if (isEnglish) "REMOVE SELECTED SWORD" else "УДАЛИТЬ ВЫБРАННЫЙ МЕЧ", false).apply {
+            textSize = 10f
+            setOnClickListener {
+                if (selected in board.indices && board[selected] > 0) {
+                    board[selected] = 0; selected = -1; refreshUi(); saveGame()
+                } else Toast.makeText(this@MainActivity, if (isEnglish) "Select a sword first." else "Сначала выбери меч на поле.", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(34)).apply { topMargin = dp(2); bottomMargin = dp(3) })
         boardGrid = GridLayout(this).apply {
             rowCount = 5; columnCount = 5; alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
@@ -647,7 +655,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(3), dp(4), dp(3))
             setBackgroundColor(Color.rgb(12, 19, 38))
         }
-        val labels = if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES", "SETTINGS") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ", "НАСТРОЙКИ")
+        val labels = if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ")
         for (index in labels.indices) {
             dock.addView(GameNavItemView(this, index, labels[index], index == selectedTab) {
                 when (index) {
@@ -656,7 +664,6 @@ class MainActivity : Activity() {
                     2 -> showArsenal()
                     3 -> showHero()
                     4 -> showBoss()
-                    else -> showSettings()
                 }
             }, LinearLayout.LayoutParams(0, dp(dockHeight - 10), 1f).apply {
                 setMargins(dp(2), 0, dp(2), 0)
@@ -1332,12 +1339,20 @@ class MainActivity : Activity() {
         bossAnimHitNext = multiplier > 0.0
         bossAnimAttackNext = false
         if (multiplier > 0.0) {
-            val damage = ((totalDamage() * multiplier).roundToInt() - boss.armor).coerceAtLeast(1)
+            var damage = ((totalDamage() * multiplier).roundToInt() - boss.armor).coerceAtLeast(1)
+            val critChance = (0.05 + heroCritChanceLevel * 0.02 + artifactBonus("CRIT_CHANCE") * 0.01).coerceAtMost(0.75)
+            val critical = Random.nextDouble() < critChance
+            if (critical) damage = (damage * (1.5 + heroCritDamageLevel * 0.25 + artifactBonus("CRIT_DAMAGE") * 0.15)).roundToInt()
             bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
+            val vampirism = (heroVampirismLevel * 0.02 + artifactBonus("VAMPIRISM") * 0.015).coerceAtMost(0.5)
+            if (vampirism > 0.0) heroHp = (heroHp + (damage * vampirism).roundToInt()).coerceAtMost(heroMaxHp())
+            if (critical) Toast.makeText(this, if (isEnglish) "CRITICAL HIT · " + damage else "КРИТИЧЕСКИЙ УДАР · " + damage, Toast.LENGTH_SHORT).show()
         }
         if (bossHpLeft > 0) {
             bossAnimAttackNext = true
             var incoming = (8.0 + bossWins * 1.35 + boss.armor * .25).roundToInt().coerceAtLeast(3)
+            val armorReduction = (heroArmorLevel * 0.04 + artifactBonus("ARMOR") * 0.03).coerceAtMost(0.80)
+            incoming = (incoming * (1.0 - armorReduction)).roundToInt().coerceAtLeast(1)
             if (shieldCharges > 0) {
                 val reduction = (.45 + heroSkillShield * .10).coerceAtMost(.9)
                 incoming = (incoming * (1.0 - reduction)).roundToInt()
@@ -1361,6 +1376,7 @@ class MainActivity : Activity() {
         if (bossHpLeft == 0) {
             coins += (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0)
             awardBossExperience(bossWins)
+            rollArtifactDrop()
             bossWins++
             bossHpLeft = -1
             shieldCharges = 0
