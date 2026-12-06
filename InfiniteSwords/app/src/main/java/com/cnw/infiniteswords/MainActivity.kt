@@ -464,7 +464,7 @@ class MainActivity : Activity() {
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { tier ->
-            tier.coerceAtMost(30).toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .12)
+            tier.coerceAtMost(maxSwordTier).toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .12)
         }
         val runDamage = base * (1.0 + damageLevel * .18) * reincarnationMultiplier
         return (runDamage * (1.0 + heroPowerLevel * 0.01)).roundToInt().coerceAtLeast(1) + (heroLevel - 1) * 2
@@ -559,7 +559,7 @@ class MainActivity : Activity() {
         for (i in board.indices) {
             val tier = board[i]
             val cell = boardCells[i]
-            cell.setSword(tier, i == selected, if (tier > 0) swordEnhancements[tier.coerceAtMost(30)] else 0, i * 7919 + tier * 104729)
+            cell.setSword(tier, i == selected, if (tier > 0) swordEnhancements[tier.coerceAtMost(maxSwordTier)] else 0, i * 7919 + tier * 104729)
         }
         refreshHeroPageUi()
         refreshBossPageUi()
@@ -825,7 +825,7 @@ class MainActivity : Activity() {
         val mastery = masteryRanks(tier)
         val income = .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
             (1.0 + mastery * .06) * (1.0 + incomeLevel * .15) * reincarnationMultiplier
-        val damage = tier.coerceAtMost(30).toDouble().pow(1.45) *
+        val damage = tier.coerceAtMost(maxSwordTier).toDouble().pow(1.45) *
             (1.0 + mastery * .09) * (1.0 + damageLevel * .18) * reincarnationMultiplier
         return income to damage
     }
@@ -835,7 +835,7 @@ class MainActivity : Activity() {
         val mastery = masteryRanks(tier)
         val incomeNext = .2 * 2.25.pow((tier - 1).coerceAtMost(29).toDouble()) *
             (1.0 + (mastery + 1) * .06) * (1.0 + incomeLevel * .15) * reincarnationMultiplier
-        val damageNext = tier.coerceAtMost(30).toDouble().pow(1.45) *
+        val damageNext = tier.coerceAtMost(maxSwordTier).toDouble().pow(1.45) *
             (1.0 + (mastery + 1) * .09) * (1.0 + damageLevel * .18) * reincarnationMultiplier
         return "ДОХОД: ${"%.2f".format(incomeNow)} → ${"%.2f".format(incomeNext)} зол./с (+6%).\nУРOН МЕЧА: ${"%.1f".format(damageNow)} → ${"%.1f".format(damageNext)} за удар (+9%)."
     }
@@ -1134,7 +1134,7 @@ class MainActivity : Activity() {
     private fun showEquipment() {
         clearPageViewReferences()
         val body = page(if (isEnglish) "EQUIPMENT" else "СНАРЯЖЕНИЕ", "")
-        body.addView(TextView(this).apply { text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/3"; textSize = 12f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
+        body.addView(TextView(this).apply { text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/" + artifactSlotCount; textSize = 12f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
         val chancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),dp(7),dp(8),dp(7)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat() } }
         chancePanel.addView(TextView(this).apply { text = if (isEnglish) "BOSS DROP CHANCE" else "ШАНС ВЫПАДЕНИЯ С БОССА"; textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
         chancePanel.addView(TextView(this).apply { text = if (isEnglish) "TOTAL DROP 30% · RARITY WEIGHTS: COMMON 30 · RARE 15 · EPIC 5 · LEGENDARY 2 · MYTHIC 1" else "ОБЩИЙ ШАНС 30% · ВЕС РЕДКОСТИ: ОБЫЧНЫЙ 30 · РЕДКИЙ 15 · ЭПИЧЕСКИЙ 5 · ЛЕГЕНДАРНЫЙ 2 · МИФИЧЕСКИЙ 1"; textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 3 })
@@ -1149,7 +1149,7 @@ class MainActivity : Activity() {
             val equipped = item.id in equippedArtifactIds
             details.addView(makeButton(if (equipped) (if (isEnglish) "UNEQUIP" else "СНЯТЬ") else (if (isEnglish) "EQUIP" else "НАДЕТЬ"), equipped).apply {
                 textSize = 8f
-                setOnClickListener { if (equipped) equippedArtifactIds.remove(item.id) else if (equippedArtifactIds.size < 3) equippedArtifactIds.add(item.id); saveGame(); showEquipment() }
+                setOnClickListener { if (equipped) equippedArtifactIds.remove(item.id) else if (equippedArtifactIds.size < artifactSlotCount) equippedArtifactIds.add(item.id); saveGame(); showEquipment() }
             },LinearLayout.LayoutParams(dp(90),dp(30)).apply { topMargin = dp(3) })
             row.addView(details,LinearLayout.LayoutParams(0,-2,1f))
             row.addView(makeButton(if (isEnglish) "BREAK\n+" + salvageReward(item) + " RP" else "РАЗБИТЬ\n+" + salvageReward(item) + " ОР",false).apply {
@@ -1207,7 +1207,7 @@ class MainActivity : Activity() {
         info.addView(TextView(this).apply { text = "×" + "%.2f".format(reincarnationMultiplier) + "  ·  " + (if (isEnglish) "RP " else "ОР ") + reincarnationPoints + "  ·  +" + reincarnationReward(); textSize = 10f; setTextColor(Color.rgb(118,207,255)); setPadding(0,dp(6),0,0) })
         top.addView(info,LinearLayout.LayoutParams(0,-2,1f))
         body.addView(top,LinearLayout.LayoutParams(-1,-2))
-        body.addView(makeButton(if (isEnglish) "EQUIPMENT · " + equippedArtifactIds.size + "/3" else "СНАРЯЖЕНИЕ · " + equippedArtifactIds.size + "/3",false).apply { setOnClickListener { showEquipment() } },LinearLayout.LayoutParams(-1,dp(39)).apply { topMargin = dp(5) })
+        body.addView(makeButton(if (isEnglish) "EQUIPMENT · " + equippedArtifactIds.size + "/" + artifactSlotCount else "СНАРЯЖЕНИЕ · " + equippedArtifactIds.size + "/" + artifactSlotCount,false).apply { setOnClickListener { showEquipment() } },LinearLayout.LayoutParams(-1,dp(39)).apply { topMargin = dp(5) })
         body.addView(makeButton(if (isEnglish) "REBIRTH · +" + reincarnationReward() + " RP" else "РЕИНКАРНАЦИЯ · +" + reincarnationReward() + " ОР",true).apply { setOnClickListener { showReincarnationConfirm() } },LinearLayout.LayoutParams(-1,dp(40)).apply { topMargin = dp(4) })
         val manaCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9),dp(6),dp(9),dp(6)); background = GradientDrawable().apply { setColor(Color.rgb(15,35,59)); cornerRadius = dp(11).toFloat() } }
         val manaText = TextView(this).apply { text = (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt(); textSize = 12f; setTextColor(Color.rgb(118,207,255)); typeface = Typeface.DEFAULT_BOLD }
@@ -1232,10 +1232,10 @@ class MainActivity : Activity() {
         }
         body.addView(TextView(this).apply { text = if (isEnglish) "HERO ATTRIBUTES · GOLD" else "ХАРАКТЕРИСТИКИ ГЕРОЯ · ЗОЛОТО"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(0,dp(9),0,dp(3)) })
         addHeroUpgradeCard(body,0,if(isEnglish) "ARMOR" else "БРОНЯ",if(isEnglish) "−4% incoming damage" else "−4% входящего урона")
-        addHeroUpgradeCard(body,1,if(isEnglish) "VAMPIRISM" else "ВАМПИРИЗМ",if(isEnglish) "0.1% per level · max 5%" else "0,1% за уровень · максимум 5%")
+        addHeroUpgradeCard(body,1,if(isEnglish) "VAMPIRISM" else "ВАМПИРИЗМ",if(isEnglish) "0.05% per level · max 2.5%" else "0,05% за уровень · максимум 2,5%")
         addHeroUpgradeCard(body,2,if(isEnglish) "CRIT DAMAGE" else "КРИТ. УРОН",if(isEnglish) "+25% crit multiplier" else "+25% множителя крита")
         addHeroUpgradeCard(body,3,if(isEnglish) "CRIT CHANCE" else "ШАНС КРИТА",if(isEnglish) "+2% critical chance" else "+2% шанса крита")
-        addHeroUpgradeCard(body,4,if(isEnglish) "VITALITY" else "ЖИВУЧЕСТЬ",if(isEnglish) "+25 max HP" else "+25 к максимальному ОЗ")
+        addHeroUpgradeCard(body,4,if(isEnglish) "VITALITY" else "ЖИВУЧЕСТЬ",if(isEnglish) "+25 max HP · +3 HP/sec" else "+25 к максимальному ОЗ · +3 ОЗ/с")
         addHeroUpgradeCard(body,5,if(isEnglish) "POWER" else "СИЛА",if(isEnglish) "+1% sword damage" else "+1% к урону мечей")
         showPage(body,3)
     }
@@ -1621,7 +1621,7 @@ class MainActivity : Activity() {
                 if (p.size != 2) null else {
                     val oldIndex = p[0].toIntOrNull()
                     val tier = p[1].toIntOrNull()
-                    if (oldIndex == null || tier == null || tier <= 0) null else oldIndex to tier.coerceAtMost(30)
+                    if (oldIndex == null || tier == null || tier <= 0) null else oldIndex to tier.coerceAtMost(maxSwordTier)
                 }
             }
             if (previousSize == 7) {
