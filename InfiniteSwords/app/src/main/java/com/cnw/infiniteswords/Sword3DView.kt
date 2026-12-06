@@ -154,8 +154,8 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
                     (fallbackStage / 30f).coerceIn(.02f, .95f)
                 )
             }
-            val stage = (tier + rank / 3).coerceIn(1, 30)
-            val variant = kotlin.math.abs(seed % 5)
+            val stage = (tier + rank / 3).coerceIn(1, 1000)
+            val variant = kotlin.math.abs(seed % 12)
             val bladeColor = when {
                 stage <= 3 -> floatArrayOf(.48f, .52f, .55f)
                 stage <= 7 -> floatArrayOf(.62f, .68f, .72f)
@@ -177,31 +177,7 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
             val bend = if (stage <= 7) 0f else (d.curve - .5f) * .28f
             val shoulder = w * (.55f + d.tipShape * .42f)
             val tipX = bend * .55f
-            val bladePoints = if (stage <= 7) {
-                listOf(floatArrayOf(-w,.05f,0f), floatArrayOf(w,.05f,0f),
-                    floatArrayOf(w*.78f,len*.78f,0f), floatArrayOf(0f,len,0f),
-                    floatArrayOf(-w*.78f,len*.78f,0f))
-            } else if (stage <= 20) {
-                listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
-                    floatArrayOf(shoulder+bend*.18f,len*.74f,0f),floatArrayOf(tipX,len,0f),
-                    floatArrayOf(-shoulder+bend*.18f,len*.74f,0f))
-            } else when (variant) {
-                0 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
-                    floatArrayOf(shoulder+bend*.18f,len*.76f,0f),floatArrayOf(tipX,len,0f),
-                    floatArrayOf(-shoulder+bend*.18f,len*.76f,0f))
-                1 -> listOf(floatArrayOf(-w*.8f,.05f,0f),floatArrayOf(w,.05f,0f),
-                    floatArrayOf(w+bend,len*.48f,0f),floatArrayOf(w*.45f+bend,len*.88f,0f),
-                    floatArrayOf(tipX,len,0f),floatArrayOf(-w*.55f+bend,len*.72f,0f))
-                2 -> listOf(floatArrayOf(-w*1.2f,.05f,0f),floatArrayOf(w*1.2f,.05f,0f),
-                    floatArrayOf(w*.9f+bend,len*.72f,0f),floatArrayOf(tipX,len,0f),
-                    floatArrayOf(-w*.9f+bend,len*.72f,0f))
-                3 -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
-                    floatArrayOf(w*.72f+bend,len*.42f,0f),floatArrayOf(w*1.15f+bend,len*.64f,0f),
-                    floatArrayOf(tipX,len,0f),floatArrayOf(-w*.72f+bend,len*.42f,0f))
-                else -> listOf(floatArrayOf(-w,.05f,0f),floatArrayOf(w,.05f,0f),
-                    floatArrayOf(w*.56f+bend,len*.68f,0f),floatArrayOf(tipX,len,0f),
-                    floatArrayOf(-w*.56f+bend,len*.68f,0f))
-            }
+            val bladePoints = bladeShape(variant, w, len, bend, shoulder, tipX)
             b.prism(bladePoints, .035f + d.ornament * .025f, bladeColor, darkColor)
             b.box(bend*.10f,len*.43f,.052f,.009f+d.ornament*.008f,len*.30f,.008f,silver)
             b.box(-w*.78f+bend*.1f,len*.43f,.046f,.007f,len*.27f,.006f,bright)
@@ -256,6 +232,24 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
             vertexCount = data.size / 6
             mesh = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
                 put(data); position(0)
+            }
+        }
+        private fun bladeShape(variant: Int, w: Float, len: Float, bend: Float, shoulder: Float, tipX: Float): List<FloatArray> {
+            fun p(x: Float, y: Float) = floatArrayOf(x, y, 0f)
+            val b = bend
+            return when (variant % 12) {
+                0 -> listOf(p(-w,.05f),p(w,.05f),p(w*.78f+b*.15f,len*.78f),p(tipX,len),p(-w*.78f+b*.15f,len*.78f))
+                1 -> listOf(p(-w,.05f),p(w,.05f),p(w*1.35f+b*.2f,len*.48f),p(w*.82f+b*.2f,len*.84f),p(tipX,len),p(-w*.82f+b*.2f,len*.84f),p(-w*1.35f+b*.2f,len*.48f))
+                2 -> listOf(p(-w*.72f,.05f),p(w*.72f,.05f),p(w*.68f+b*.15f,len*.86f),p(tipX,len),p(-w*.68f+b*.15f,len*.86f))
+                3 -> listOf(p(-w,.05f),p(w,.05f),p(w*1.55f+b*.2f,len*.70f),p(w*1.35f+b*.2f,len*.88f),p(tipX,len),p(-w*.75f+b*.2f,len*.82f))
+                4 -> listOf(p(-w,.05f),p(w,.05f),p(w*.92f+b*.3f,len*.36f),p(w*.58f+b*.3f,len*.78f),p(tipX,len),p(-w*.55f+b*.3f,len*.73f),p(-w*.78f+b*.3f,len*.38f))
+                5 -> listOf(p(-w,.05f),p(w,.05f),p(w*.65f+b*.1f,len*.55f),p(w*.95f+b*.1f,len*.77f),p(tipX,len),p(-w*.65f+b*.1f,len*.80f))
+                6 -> listOf(p(-w*1.15f,.05f),p(w*1.15f,.05f),p(w*.95f+b*.1f,len*.72f),p(tipX,len),p(-w*.95f+b*.1f,len*.72f))
+                7 -> listOf(p(-w,.05f),p(w,.05f),p(w*.9f+b*.2f,len*.38f),p(w*.45f+b*.2f,len*.72f),p(tipX,len),p(-w*.45f+b*.2f,len*.72f),p(-w*.9f+b*.2f,len*.38f))
+                8 -> listOf(p(-w,.05f),p(w,.05f),p(w*1.2f+b*.2f,len*.82f),p(tipX,len),p(-w*.55f+b*.2f,len*.70f))
+                9 -> listOf(p(-w,.05f),p(w,.05f),p(w*.7f+b*.1f,len*.26f),p(w*1.05f+b*.1f,len*.55f),p(w*.55f+b*.1f,len*.82f),p(tipX,len),p(-w*.55f+b*.1f,len*.82f),p(-w*1.05f+b*.1f,len*.55f),p(-w*.7f+b*.1f,len*.26f))
+                10 -> listOf(p(-w,.05f),p(w,.05f),p(shoulder+b*.25f,len*.68f),p(tipX,len),p(-shoulder+b*.25f,len*.68f))
+                else -> listOf(p(-w,.05f),p(w,.05f),p(w*.58f+b*.25f,len*.52f),p(w*.92f+b*.25f,len*.78f),p(tipX,len),p(-w*.92f+b*.25f,len*.78f),p(-w*.58f+b*.25f,len*.52f))
             }
         }
     }
