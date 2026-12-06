@@ -82,7 +82,17 @@ class BossView(context: Context) : GLSurfaceView(context) {
             Matrix.setIdentityM(model,0)
             Matrix.translateM(model,0,0f,sin(time*1.7f)*.07f,if(attackTime>0f) sin((1f-attackTime/1.1f)*PI).toFloat()*.48f else 0f)
             Matrix.rotateM(model,0,sin(time*.65f)*2.5f,0f,1f,0f)
-            Matrix.rotateM(model,0,sin(time*1.3f)*2f-attackTime*12f,1f,0f,0f)
+            Matrix.rotateM(model,0,sin(time*1.3f)*2f,1f,0f,0f)
+            if(attackTime>0f) {
+                val strikeAngle=attackTime*when(stage){0->-24f;1->18f;2->42f;3->27f;else->-20f}
+                when(stage) {
+                    0->Matrix.rotateM(model,0,strikeAngle,1f,0f,0f)
+                    1->Matrix.rotateM(model,0,strikeAngle,0f,1f,0f)
+                    2->Matrix.rotateM(model,0,strikeAngle,0f,1f,0f)
+                    3->Matrix.rotateM(model,0,strikeAngle,1f,0f,0f)
+                    else->Matrix.rotateM(model,0,strikeAngle,0f,0f,1f)
+                }
+            }
             if(hitTime>0f||critTime>0f) Matrix.rotateM(model,0,sin(time*95f)*(hitTime+critTime)*3f,0f,0f,1f)
             draw(boss,bossCount,model,max(hitTime,critTime*1.4f).coerceIn(0f,1f),1f)
             if(effectTime>0f) {
