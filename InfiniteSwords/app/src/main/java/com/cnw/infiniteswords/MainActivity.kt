@@ -39,7 +39,7 @@ class MainActivity : Activity() {
     private var lastManaTimestamp = System.currentTimeMillis()
     private var heroHp = 100
     private var heroLevel = 1
-    private var heroXp = 0
+    private var heroXp = 0L
     private var heroVitalityLevel = 0
     private var heroPowerLevel = 0
     private var heroArmorLevel = 0
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
         heroXpText = TextView(this).apply { textSize = 10f; setTextColor(Color.rgb(151, 174, 220)) }
         heroInfo.addView(heroXpText)
         heroXpBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = xpForNextLevel(); progress = heroXp
+            max = 1000; progress = xpProgress()
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91, 174, 255))
         }
         heroInfo.addView(heroXpBar, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(3) })
@@ -434,17 +434,19 @@ class MainActivity : Activity() {
     }
 
     private fun highestLevel(): Int = board.maxOrNull()?.coerceAtLeast(1) ?: 1
-    private fun xpForNextLevel(): Int = (250L + (heroLevel - 1L) * 100L).coerceAtMost(1_000_000_000L).toInt()
+    private fun xpForNextLevel(): Long = 250L + (heroLevel - 1L) * 100L
+    private fun xpProgress(): Int = ((heroXp.toDouble() / xpForNextLevel().toDouble()) * 1000.0).toInt().coerceIn(0, 1000)
     private fun heroMaxHp(): Int = 100 + heroVitalityLevel * 25 + (heroLevel - 1) * 10
     private fun heroHpRegenPerSecond(): Double = 1.0 + heroVitalityLevel * 3.0
 
     private fun awardBossExperience(bossIndex: Int) {
-        val earned = (45 + bossIndex * 35 + bossIndex * bossIndex * 3).coerceAtMost(1_000_000_000)
-        heroXp += earned
+        val stage = bossIndex.toLong().coerceAtLeast(0L)
+        val earned = (45L + stage * 35L + stage * stage * 3L).coerceAtMost(1_000_000_000L)
+        heroXp = (heroXp + earned).coerceAtMost(Long.MAX_VALUE / 2L)
         var levelsGained = 0
         while (heroXp >= xpForNextLevel()) {
             heroXp -= xpForNextLevel()
-            heroLevel++
+            heroLevel = (heroLevel + 1).coerceAtMost(1_000_000)
             levelsGained++
         }
         if (levelsGained > 0) {
@@ -556,7 +558,7 @@ class MainActivity : Activity() {
         progressStat.text = "×" + "%.2f".format(reincarnationMultiplier) + "   " + (if (isEnglish) "RP " else "ОР ") + compactNumber(reincarnationPoints.toDouble())
         heroStats.text = if (isEnglish) "HERO · LV. $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УР. $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
         heroXpText.text = if (isEnglish) "XP $heroXp / ${xpForNextLevel()} · NEXT LEVEL: +10 HP / +2 DAMAGE" else "ОПЫТ $heroXp / ${xpForNextLevel()} · СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
-        heroXpBar.max = xpForNextLevel(); heroXpBar.progress = heroXp
+        heroXpBar.max = 1000; heroXpBar.progress = xpProgress()
         heroHpBar.max = heroMaxHp(); heroHpBar.progress = heroHp
         heroView.setHealth(heroHp.toFloat() / heroMaxHp())
         info.text = if (isEnglish) "TIER ${highestLevel()} · NEXT SWORD ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}s · SHOP ${shopMaxLevel()}" else "УР. ${highestLevel()} · НОВЫЙ МЕЧ ЧЕРЕЗ ${max(0L, (spawnIntervalMs() - spawnElapsed) / 1000)}с · МАГАЗИН ДО ${shopMaxLevel()}"
@@ -575,8 +577,8 @@ class MainActivity : Activity() {
         heroPageStatsView?.text = (if (isEnglish) "LEVEL " else "УРОВЕНЬ ") + heroLevel +
             "     " + heroHp + " / " + heroMaxHp() + (if (isEnglish) " HP" else " ОЗ")
         heroPageXpTextView?.text = (if (isEnglish) "HERO XP  " else "ОПЫТ ГЕРОЯ  ") + heroXp + " / " + xpForNextLevel()
-        heroPageXpBar?.max = xpForNextLevel()
-        heroPageXpBar?.progress = heroXp
+        heroPageXpBar?.max = 1000
+        heroPageXpBar?.progress = xpProgress()
         heroPageManaTextView?.text = (if (isEnglish) "MANA" else "МАНА") + " · " + mana.toInt() + " / " + maxMana().toInt()
         heroPageManaBar?.max = maxMana().toInt().coerceAtLeast(1)
         heroPageManaBar?.progress = mana.toInt()
@@ -1229,7 +1231,7 @@ class MainActivity : Activity() {
         val xpText = TextView(this).apply { text = (if (isEnglish) "HERO XP " else "ОПЫТ ГЕРОЯ ") + heroXp + "/" + xpForNextLevel(); textSize = 10f; setTextColor(Color.rgb(165,184,224)) }
         heroPageXpTextView = xpText
         info.addView(xpText)
-        val xpBar = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max = xpForNextLevel(); progress = heroXp; progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91,174,255)) }
+        val xpBar = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max = 1000; progress = xpProgress(); progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91,174,255)) }
         heroPageXpBar = xpBar
         info.addView(xpBar,LinearLayout.LayoutParams(-1,dp(8)).apply { topMargin = dp(4) })
         info.addView(TextView(this).apply { text = "×" + "%.2f".format(reincarnationMultiplier) + "  ·  " + (if (isEnglish) "RP " else "ОР ") + reincarnationPoints + "  ·  +" + reincarnationReward(); textSize = 10f; setTextColor(Color.rgb(118,207,255)); setPadding(0,dp(6),0,0) })
@@ -1571,7 +1573,7 @@ class MainActivity : Activity() {
             .putLong("manaMilli", (mana * 1000.0).toLong())
             .putInt("manaCapacityLevel", manaCapacityLevel).putInt("manaRegenLevel", manaRegenLevel)
             .putLong("lastManaTimestamp", lastManaTimestamp)
-            .putInt("heroHp", heroHp).putInt("heroLevel", heroLevel).putInt("heroXp", heroXp)
+            .putInt("heroHp", heroHp).putInt("heroLevel", heroLevel).putLong("heroXpLong", heroXp)
             .putInt("heroVitalityLevel", heroVitalityLevel).putInt("heroPowerLevel", heroPowerLevel)
             .putInt("heroArmorLevel", heroArmorLevel).putInt("heroVampirismLevel", heroVampirismLevel)
             .putInt("heroCritDamageLevel", heroCritDamageLevel).putInt("heroCritChanceLevel", heroCritChanceLevel)
@@ -1644,7 +1646,7 @@ class MainActivity : Activity() {
             if (index in swordEnhancements.indices) swordEnhancements[index] = value.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0
         }
         heroLevel = prefs.getInt("heroLevel", 1).coerceIn(1, 1_000_000)
-        heroXp = prefs.getInt("heroXp", 0).coerceIn(0, 100_000_000)
+        heroXp = prefs.getLong("heroXpLong", prefs.getInt("heroXp", 0).toLong()).coerceIn(0L, Long.MAX_VALUE / 2L)
         heroHp = prefs.getInt("heroHp", 100).coerceIn(0, heroMaxHp())
         spawnElapsed = prefs.getLong("spawnElapsed", 0L).coerceIn(0L, spawnIntervalMs())
         val saved = prefs.getString("board", null)
