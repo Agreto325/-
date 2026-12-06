@@ -25,8 +25,6 @@ class BossView(context: Context) : GLSurfaceView(context) {
     fun playAbility(kind: String) { queueEvent { bossRenderer.ability(kind) } }
     fun pauseAnimation() { onPause() }
     fun resumeAnimation() { onResume() }
-    fun pauseAnimation() { onPause() }
-    fun resumeAnimation() { onResume() }
 
     private class BossRenderer : Renderer {
         private var program=0; private var pos=0; private var col=0; private var mvpLoc=0
