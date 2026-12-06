@@ -364,11 +364,30 @@ class MainActivity : Activity() {
     }
 
     private fun translateTree(view: View) {
-        if (!isEnglish) return
-        if (view is TextView) view.text = translateText(view.text.toString())
-        if (view is android.view.ViewGroup) {
-            for (i in 0 until view.childCount) translateTree(view.getChildAt(i))
+        if (view is TextView && languageCode != "ru" && languageCode != "en") {
+            val english = view.text.toString()
+            val words = if (languageCode == "es") mapOf(
+                "FORGE" to "FORJA", "SHOP" to "TIENDA", "BLADES" to "ESPADAS", "HERO" to "HÉROE", "BOSSES" to "JEFES",
+                "LANGUAGE" to "IDIOMA", "SETTINGS" to "AJUSTES", "SYSTEM UPGRADES" to "MEJORAS DEL SISTEMA",
+                "SWORD SHOP" to "TIENDA DE ESPADAS", "WEAPON WORKSHOP" to "TALLER DE ARMAS", "BOSS ARENA" to "ARENA DE JEFES",
+                "EQUIPMENT" to "EQUIPAMIENTO", "UPGRADE" to "MEJORAR", "GOLD" to "ORO", "MANA" to "MANÁ",
+                "ARMOR" to "ARMADURA", "VAMPIRISM" to "VAMPIRISMO", "CRIT DAMAGE" to "DAÑO CRÍTICO",
+                "CRIT CHANCE" to "PROB. CRÍTICA", "EQUIP" to "EQUIPAR", "UNEQUIP" to "QUITAR",
+                "COMMON" to "COMÚN", "RARE" to "RARO", "EPIC" to "ÉPICO", "LEGENDARY" to "LEGENDARIO", "MYTHIC" to "MÍTICO"
+            ) else mapOf(
+                "FORGE" to "SCHMIEDE", "SHOP" to "SHOP", "BLADES" to "KLINGEN", "HERO" to "HELD", "BOSSES" to "BOSSE",
+                "LANGUAGE" to "SPRACHE", "SETTINGS" to "EINSTELLUNGEN", "SYSTEM UPGRADES" to "SYSTEM-UPGRADES",
+                "SWORD SHOP" to "SCHWERTLADEN", "WEAPON WORKSHOP" to "WAFFENWERKSTATT", "BOSS ARENA" to "BOSS-ARENA",
+                "EQUIPMENT" to "AUSRÜSTUNG", "UPGRADE" to "VERBESSERN", "GOLD" to "GOLD", "MANA" to "MANA",
+                "ARMOR" to "RÜSTUNG", "VAMPIRISM" to "VAMPIRISMUS", "CRIT DAMAGE" to "KRITISCHER SCHADEN",
+                "CRIT CHANCE" to "KRITISCHE CHANCE", "EQUIP" to "AUSRÜSTEN", "UNEQUIP" to "ABLEGEN",
+                "COMMON" to "GEWÖHNLICH", "RARE" to "SELTEN", "EPIC" to "EPISCH", "LEGENDARY" to "LEGENDÄR", "MYTHIC" to "MYTHISCH"
+            )
+            var translated = english
+            for ((from,to) in words) translated = translated.replace(from,to,ignoreCase=true)
+            view.text = translated
         }
+        if (view is android.view.ViewGroup) for (i in 0 until view.childCount) translateTree(view.getChildAt(i))
     }
 
     private fun setLanguage(code: String) {
