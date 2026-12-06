@@ -142,7 +142,7 @@ class Sword3DView(context: Context, private val tierProvider: () -> Int) : GLSur
             builtRank = rank
             val b = MeshBuilder()
             val d = aiModel?.design(tier, seed + tier * 7919, rank) ?: run {
-                val fallbackStage = (tier + rank / 3).coerceIn(1, 30)
+                val fallbackStage = (tier + rank / 3).coerceIn(1, 1000)
                 SwordDesign(
                     (.11f + fallbackStage * .006f).coerceAtMost(.30f),
                     (1.50f + fallbackStage * .065f).coerceAtMost(3.45f),
