@@ -1283,8 +1283,8 @@ class MainActivity : Activity() {
         val body = page("АРЕНА БОССОВ", "")
         val bossArt = BossView(this).apply {
             setBoss(bossWins)
-            if (bossAnimCriticalNext) playCritical() else if (bossAnimHitNext) playHit()
             bossAnimAbilityNext?.let { playAbility(it) }
+            if (bossAnimCriticalNext) playCritical() else if (bossAnimHitNext) playHit()
             if (bossAnimAttackNext) playAttack()
         }
         bossView = bossArt
