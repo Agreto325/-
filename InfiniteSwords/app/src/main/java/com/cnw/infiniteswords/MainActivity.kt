@@ -1088,7 +1088,7 @@ class MainActivity : Activity() {
         val earned = reincarnationReward()
         val body = page("РЕИНКАРНАЦИЯ", "Начни новый цикл и получи постоянное усиление.")
         body.addView(TextView(this).apply {
-            text = "ТЫ ПОЛУЧИШЬ  +$earned ОЧКОВ РЕИНКАРНАЦИИ\nОБЩИЙ БОНУС  ×${"%.2f".format(reincarnationMultiplier)} → ×${"%.2f".format(reincarnationMultiplier + earned * 0.05)}\n\nПОЛЕ, ЗОЛОТО, БОССЫ, УРОВЕНЬ ГЕРОЯ И ОБЫЧНЫЕ УЛУЧШЕНИЯ СБРОСЯТСЯ.\n\nОЧКИ РЕИНКАРНАЦИИ, ОБЩИЙ МНОЖИТЕЛЬ И МАСТЕРСТВО МЕЧЕЙ СОХРАНЯТСЯ."
+            text = "ТЫ ПОЛУЧИШЬ  +$earned ОЧКОВ РЕИНКАРНАЦИИ\nОБЩИЙ БОНУС  ×${"%.2f".format(reincarnationMultiplier)} → ×${"%.2f".format(reincarnationMultiplier + earned * 0.05)}\n\nСБРОСЯТСЯ: ПОЛЕ, ЗОЛОТО, ПРОГРЕСС БОССОВ, ОБЫЧНЫЕ УЛУЧШЕНИЯ, УЛУЧШЕНИЯ МАНЫ И УРОВНИ УЛУЧШЕНИЙ ГЕРОЯ. МАНА ВЕРНЁТСЯ К 100.\n\nСОХРАНЯТСЯ: УРОВЕНЬ И ОПЫТ ГЕРОЯ, АРТЕФАКТЫ И СНАРЯЖЕНИЕ, НАВЫКИ ГЕРОЯ, ОЧКИ РЕИНКАРНАЦИИ, ОБЩИЙ МНОЖИТЕЛЬ И МАСТЕРСТВО МЕЧЕЙ."
             textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setLineSpacing(dp(5).toFloat(), 1f)
             setPadding(dp(8), dp(18), dp(8), dp(22))
