@@ -17,12 +17,12 @@
 
 Нужен Rust stable:
 
-\`\`\`powershell
+```powershell
 cd InfiniteSwords-PC
 cargo build --release
-\`\`\`
+```
 
-EXE: \`target/release/infinite-swords-3d.exe\`.
+EXE: `target/release/infinite-swords-3d.exe`.
 
 ## Управление
 
