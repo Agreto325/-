@@ -1129,6 +1129,7 @@ class MainActivity : Activity() {
     }
 
     private fun showEquipment() {
+        clearPageViewReferences()
         val body = page(if (isEnglish) "EQUIPMENT" else "СНАРЯЖЕНИЕ", if (isEnglish) "Equip up to three boss artifacts." else "Экипируй до трёх артефактов боссов.")
         body.addView(TextView(this).apply { text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/3"; textSize = 14f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
         if (artifactInventory.isEmpty()) body.addView(TextView(this).apply { text = if (isEnglish) "No artifacts yet. Boss drop chance: 35%." else "Артефактов пока нет. Шанс выпадения с босса: 35%."; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(8),dp(25),dp(8),dp(25)) })
