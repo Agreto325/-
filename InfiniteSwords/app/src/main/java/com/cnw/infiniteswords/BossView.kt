@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.LinearGradient
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.RectF
 import android.view.View
 import kotlin.math.sin
@@ -81,8 +84,10 @@ class BossView(context: Context) : View(context) {
         }
         val cx = w * .5f + lunge
         p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f,0f,w,h,0xFF263B5F.toInt(),0xFF080F22.toInt(),Shader.TileMode.CLAMP)
         p.color = 0xFF101A35.toInt()
         canvas.drawRoundRect(0f, 0f, w, h, dp(18), dp(18), p)
+        p.shader = null
         p.color = 0xFF1A2A4C.toInt()
         canvas.drawOval(w*.12f, h*.76f, w*.88f, h*.99f, p)
         p.color = 0x223D6EA8
@@ -124,10 +129,9 @@ class BossView(context: Context) : View(context) {
             moveTo(w*.15f,-h*.19f); lineTo(w*.29f,-h*.37f); lineTo(w*.25f,-h*.12f); close()
         }
         c.drawPath(horns,p)
-        p.color = body
-        c.drawRoundRect(-w*.24f,-h*.18f,w*.24f,h*.43f,dp(18),dp(18),p)
-        c.drawRoundRect(-w*.39f,-h*.09f,-w*.22f,h*.29f,dp(9),dp(9),p)
-        c.drawRoundRect(w*.22f,-h*.09f,w*.39f,h*.29f,dp(9),dp(9),p)
+        metalRect(c,RectF(-w*.24f,-h*.18f,w*.24f,h*.43f),dp(18),dark,body)
+        metalRect(c,RectF(-w*.39f,-h*.09f,-w*.22f,h*.29f),dp(9),dark,body)
+        metalRect(c,RectF(w*.22f,-h*.09f,w*.39f,h*.29f),dp(9),dark,body)
         p.color = dark
         c.drawRoundRect(-w*.17f,h*.29f,-w*.04f,h*.48f,dp(5),dp(5),p)
         c.drawRoundRect(w*.04f,h*.29f,w*.17f,h*.48f,dp(5),dp(5),p)
@@ -150,6 +154,7 @@ class BossView(context: Context) : View(context) {
             lineTo(w*.19f,h*.08f); lineTo(w*.08f,h*.23f); close()
         }
         c.drawPath(wing,p)
+        p.shader = LinearGradient(-w*.2f,-h*.45f,w*.25f,h*.4f,0xFFB7C7C4.toInt(),body,Shader.TileMode.CLAMP)
         p.color = body
         val neck = Path().apply {
             moveTo(-w*.12f,h*.38f); cubicTo(-w*.22f,h*.12f,-w*.04f,-h*.08f,w*.08f,-h*.2f)
@@ -158,7 +163,8 @@ class BossView(context: Context) : View(context) {
             cubicTo(w*.35f,-h*.12f,w*.12f,h*.02f,w*.16f,h*.36f); close()
         }
         c.drawPath(neck,p)
-        c.drawOval(-w*.19f,h*.19f,w*.19f,h*.47f,p)
+        p.shader = null
+        metalOval(c,RectF(-w*.19f,h*.19f,w*.19f,h*.47f),dark,body)
         p.color = dark
         c.drawCircle(w*.2f,-h*.37f,w*.115f,p)
         p.color = glow
@@ -184,8 +190,10 @@ class BossView(context: Context) : View(context) {
         c.restore(); p.style = Paint.Style.FILL
         p.color = dark
         c.drawCircle(0f,0f,h*.27f,p)
+        p.shader = RadialGradient(0f,-h*.08f,h*.27f,intArrayOf(glow,body,dark),null,Shader.TileMode.CLAMP)
         p.color = body
         c.drawCircle(0f,0f,h*.205f,p)
+        p.shader = null
         p.color = 0xFF15152F.toInt()
         c.drawCircle(0f,0f,h*.13f,p)
         p.color = glow
@@ -207,9 +215,8 @@ class BossView(context: Context) : View(context) {
             lineTo(w*.22f,h*.08f); lineTo(w*.12f,h*.29f); close()
         }
         c.drawPath(wings,p)
-        p.color = body
-        c.drawOval(-w*.22f,-h*.04f,w*.22f,h*.4f,p)
-        c.drawCircle(0f,-h*.2f,h*.16f,p)
+        metalOval(c,RectF(-w*.22f,-h*.04f,w*.22f,h*.4f),dark,body)
+        metalOval(c,RectF(-h*.16f,-h*.36f,h*.16f,-h*.04f),dark,body)
         val tail = Path().apply {
             moveTo(-w*.1f,h*.3f); cubicTo(-w*.32f,h*.46f,w*.08f,h*.47f,w*.25f,h*.34f)
             lineTo(w*.19f,h*.43f); lineTo(w*.31f,h*.3f); close()
@@ -236,8 +243,7 @@ class BossView(context: Context) : View(context) {
     private fun drawCelestialDevourer(c: Canvas, w: Float, h: Float, body: Int, dark: Int, glow: Int, t: Float) {
         p.color = dark
         c.drawOval(-w*.38f,-h*.25f,w*.38f,h*.42f,p)
-        p.color = body
-        c.drawOval(-w*.29f,-h*.19f,w*.29f,h*.37f,p)
+        metalOval(c,RectF(-w*.29f,-h*.19f,w*.29f,h*.37f),dark,body)
         for (side in -1..1) {
             val x = side * w*.23f
             p.color = dark
@@ -268,6 +274,24 @@ class BossView(context: Context) : View(context) {
         p.style = Paint.Style.FILL
     }
 
+    private fun metalRect(c: Canvas, rect: RectF, radius: Float, dark: Int, light: Int) {
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,0xFFDCE4EA.toInt(),light, dark,Shader.TileMode.CLAMP)
+        p.color = dark
+        c.drawRoundRect(rect,radius,radius,p)
+        p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = dp(1.2f); p.color = 0x99D4E0E9.toInt()
+        c.drawRoundRect(rect,radius,radius,p)
+        p.style = Paint.Style.FILL
+    }
+
+    private fun metalOval(c: Canvas, rect: RectF, dark: Int, light: Int) {
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,0xFFD8E1E9.toInt(),light,dark,Shader.TileMode.CLAMP)
+        p.color = dark; c.drawOval(rect,p); p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = dp(1f); p.color = 0x779BAFC2
+        c.drawOval(rect,p); p.style = Paint.Style.FILL
+    }
     private fun dp(value: Int): Float = value * resources.displayMetrics.density
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
