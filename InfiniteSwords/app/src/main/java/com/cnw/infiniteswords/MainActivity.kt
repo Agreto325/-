@@ -234,6 +234,7 @@ class MainActivity : Activity() {
             addView(root)
         }
         forgeScreen = screenWithDock(forgeScroll, 0)
+        translateTree(forgeScreen)
         setContentView(forgeScreen)
         refreshUi()
         loadLocalAiModel()
@@ -567,11 +568,10 @@ class MainActivity : Activity() {
         val boss = bossFor(bossWins)
         bossPageHpBar?.max = boss.hp
         bossPageHpBar?.progress = bossHpLeft.coerceIn(0, boss.hp)
-        bossPageHpTextView?.text = bossHpLeft.toString() + " / " + boss.hp +
+        bossPageHpTextView?.text = compactNumber(bossHpLeft.toDouble()) + " / " + compactNumber(boss.hp.toDouble()) +
             (if (isEnglish) " HP" else " ОЗ") + " · " +
-            (if (isEnglish) "ARMOR " else "БРОНЯ ") + boss.armor + " · " +
-            (if (isEnglish) "REWARD " else "НАГРАДА ") +
-            (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
+            (if (isEnglish) "ARMOR " else "БРОНЯ ") + compactNumber(boss.armor.toDouble()) + " · " +
+            (if (isEnglish) "REWARD " else "НАГРАДА ") + compactNumber((boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0))
         bossPageStatusView?.text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
             " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
             "\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
@@ -648,7 +648,11 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(3), dp(4), dp(3))
             setBackgroundColor(Color.rgb(12, 19, 38))
         }
-        val labels = if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ")
+        val labels = when (languageCode) {
+            "es" -> arrayOf("FORJA", "TIENDA", "ESPADAS", "HÉROE", "JEFES")
+            "de" -> arrayOf("SCHMIEDE", "SHOP", "KLINGEN", "HELD", "BOSSE")
+            else -> if (isEnglish) arrayOf("FORGE", "SHOP", "BLADES", "HERO", "BOSSES") else arrayOf("КУЗНЯ", "МАГАЗИН", "АРСЕНАЛ", "ГЕРОЙ", "БОССЫ")
+        }
         for (index in labels.indices) {
             dock.addView(GameNavItemView(this, index, labels[index], index == selectedTab) {
                 when (index) {
@@ -1218,7 +1222,7 @@ class MainActivity : Activity() {
     private fun showBoss() {
         clearPageViewReferences()
         val boss = bossFor(bossWins)
-        val reward = (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0).roundToInt()
+        val reward = compactNumber((boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0))
         if (bossHpLeft < 0 || bossHpLeft > boss.hp) { bossHpLeft = boss.hp; saveBossProgress() }
         val body = page("АРЕНА БОССОВ", "Сражайся с боссом, выживай и забирай награду.")
         val bossArt = BossView(this).apply {
@@ -1242,8 +1246,8 @@ class MainActivity : Activity() {
         }
         bossPageHpBar = hpBar
         val bossHpText = TextView(this).apply {
-            text = bossHpLeft.toString() + " / " + boss.hp + (if (isEnglish) " HP" else " ОЗ") +
-                " · " + (if (isEnglish) "ARMOR " else "БРОНЯ ") + boss.armor +
+            text = compactNumber(bossHpLeft.toDouble()) + " / " + compactNumber(boss.hp.toDouble()) + (if (isEnglish) " HP" else " ОЗ") +
+                " · " + (if (isEnglish) "ARMOR " else "БРОНЯ ") + compactNumber(boss.armor.toDouble()) +
                 " · " + (if (isEnglish) "REWARD " else "НАГРАДА ") + reward
             textSize = 12f; setTextColor(Color.rgb(220,225,242)); gravity = Gravity.CENTER
             setPadding(0, dp(4), 0, dp(6))
@@ -1472,7 +1476,7 @@ class MainActivity : Activity() {
             text = title + " · " + effect
             textSize = 12f; setTextColor(Color.rgb(174,193,229)); setPadding(0, dp(8), 0, dp(3))
         })
-        body.addView(makeButton((if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + cost + (if (isEnglish) " GOLD" else " ЗОЛОТА"), false).apply {
+        body.addView(makeButton((if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + compactNumber(cost.toDouble()) + (if (isEnglish) " GOLD" else " ЗОЛОТА"), false).apply {
             isEnabled = true
             alpha = 1f
             setOnClickListener {
