@@ -709,21 +709,22 @@ class MainActivity : Activity() {
 
     private fun showShop() {
         val cap = shopMaxLevel()
-        val body = page("МАГАЗИН МЕЧЕЙ", "Выбери уровень меча, чтобы добавить его на свободную клетку поля.")
-        if (cap < 1) body.addView(TextView(this).apply {
-            text = "Достигни 3-го уровня меча, чтобы открыть магазин."
-            textSize = 15f
-            setTextColor(Color.WHITE)
-        })
-        for (level in 1..cap) {
-            val button = makeButton("ПРИЗВАТЬ МЕЧ УРОВНЯ " + level + " · " + swordCost(level) + " ЗОЛОТА", true)
-            button.setOnClickListener { buySword(level); showShop() }
-            body.addView(button, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
+        val body = page("МАГАЗИН МЕЧЕЙ", "Выбери уровень меча · покупка на свободную клетку.")
+        if (cap < 1) body.addView(TextView(this).apply { text = "Достигни 3-го уровня меча, чтобы открыть магазин."; textSize = 13f; setTextColor(Color.WHITE) })
+        val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
+        if (cap > 0) for (level in 1..cap) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(5),dp(5),dp(5),dp(5))
+                background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(12).toFloat(); setStroke(dp(1),Color.rgb(38,58,91)) }
+            }
+            card.addView(TextView(this).apply { text = (if (isEnglish) "TIER " else "УР. ") + level; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+            card.addView(TextView(this).apply { text = compactNumber(swordCost(level).toDouble()) + (if (isEnglish) " GOLD" else " ЗОЛ."); textSize = 10f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
+            card.setOnClickListener { buySword(level); showShop() }
+            grid.addView(card,GridLayout.LayoutParams().apply { width = 0; height = dp(62); columnSpec = GridLayout.spec((level-1)%2,1f); rowSpec = GridLayout.spec((level-1)/2); setMargins(dp(3),dp(3),dp(3),dp(3)) })
         }
-        body.addView(makeButton("УЛУЧШЕНИЯ ИГРОВЫХ СИСТЕМ", false).apply {
-            setOnClickListener { showUpgrades() }
-        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(18) })
-        showPage(body, 1)
+        body.addView(grid,LinearLayout.LayoutParams(-1,-2))
+        body.addView(makeButton("УЛУЧШЕНИЯ ИГРОВЫХ СИСТЕМ",false).apply { setOnClickListener { showUpgrades() } },LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin = dp(8) })
+        showPage(body,1)
     }
 
     private fun buySword(level: Int) {
@@ -1055,7 +1056,6 @@ class MainActivity : Activity() {
         mana = 100.0
         lastManaTimestamp = System.currentTimeMillis()
         heroLevel = heroLevel.coerceAtLeast(1)
-        heroXp = heroXp.coerceIn(0, xpForNextLevel() - 1)
         heroVitalityLevel = 0
         heroPowerLevel = 0
         heroArmorLevel = 0
