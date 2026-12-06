@@ -1653,7 +1653,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::stats.isInitialized) {
+        if (::goldStat.isInitialized) {
             val now = System.currentTimeMillis()
             applyOfflineManaRegen(now)
             lastTick = now
