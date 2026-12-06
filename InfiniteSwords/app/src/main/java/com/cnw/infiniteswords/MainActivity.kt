@@ -549,6 +549,7 @@ class MainActivity : Activity() {
         }
         refreshHeroPageUi()
         refreshBossPageUi()
+        if ((languageCode == "es" || languageCode == "de") && ::forgeScreen.isInitialized) translateTree(forgeScreen)
     }
 
     private fun refreshHeroPageUi() {
