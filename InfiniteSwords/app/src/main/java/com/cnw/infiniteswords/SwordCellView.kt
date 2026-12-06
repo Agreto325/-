@@ -147,20 +147,20 @@ class SwordCellView(
         canvas.drawRoundRect(RectF(1f, 1f, w-1f, h-1f), w*.16f, w*.16f, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = if (selected) 3f else 1.2f
-        paint.color = if (dropTarget) 0xFF8CEBFF.toInt() else if (selected) Color.WHITE else if (tier > 0) tint(tier, 150) else 0xFF35466C.toInt()
+        paint.color = if (dropTarget) 0xFF8CEBFF.toInt() else if (selected) Color.WHITE else if (tier > 0) tint(tier, 150, variantSeed) else 0xFF35466C.toInt()
         canvas.drawRoundRect(RectF(1.5f,1.5f,w-1.5f,h-1.5f),w*.16f,w*.16f,paint)
         if (tier > 0) {
             val visualStage = (tier + masteryRank / 3).coerceIn(1, 30)
             val lateGame = visualStage >= 21
             val crafted = visualStage >= 8
-            val color = if (lateGame) tint(tier,255) else if (crafted) 0xFFB8C5D0.toInt() else 0xFF7C858D.toInt()
+            val color = tint(tier,255,variantSeed)
             val cx = w*.5f
             val bob = sin(phase).toFloat() * h*.018f
             val style = kotlin.math.abs(variantSeed % 5)
             if (lateGame) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1f + pulse*1.5f
-                paint.color = tint(tier,(55+pulse*80).toInt())
+                paint.color = tint(tier,(55+pulse*80).toInt(),variantSeed)
                 canvas.drawCircle(cx,h*.43f,w*(.27f+pulse*.025f),paint)
             }
             val blade = Path().apply {
@@ -175,13 +175,24 @@ class SwordCellView(
             }
             paint.color = color
             canvas.drawPath(blade,paint)
-            paint.color = if (tier >= 21) 0xFFE7F2FF.toInt() else 0xFFD4DCE2.toInt()
-            canvas.drawRect(cx-w*.009f,h*.27f+bob,cx+w*.009f,h*.57f+bob,paint)
+            // Faceted steel: a bright bevel and a darker fuller give each small icon more depth.
+            val bevel = Path().apply {
+                moveTo(cx-w*.045f,h*.34f+bob); lineTo(cx-w*.012f,h*.17f+bob)
+                lineTo(cx-w*.008f,h*.57f+bob); lineTo(cx-w*.032f,h*.61f+bob); close()
+            }
+            paint.color = 0x99F1F6FC.toInt()
+            canvas.drawPath(bevel,paint)
+            paint.color = 0x66505C6D
+            canvas.drawRoundRect(RectF(cx-w*.006f,h*.27f+bob,cx+w*.006f,h*.56f+bob),w*.004f,w*.004f,paint)
+            paint.color = 0xFFEAF1F8.toInt()
+            canvas.drawRect(cx+w*.025f,h*.29f+bob,cx+w*.035f,h*.55f+bob,paint)
             paint.color = if (tier >= 12) 0xFFB9A17A.toInt() else 0xFF858B90.toInt()
             val guardWidth = if (style == 2 && tier >= 8) .24f else .17f
             canvas.drawRoundRect(RectF(cx-w*guardWidth,h*.62f+bob,cx+w*guardWidth,h*.68f+bob),w*.018f,w*.018f,paint)
             paint.color = 0xFF5C3B32.toInt()
             canvas.drawRoundRect(RectF(cx-w*.035f,h*.67f+bob,cx+w*.035f,h*.82f+bob),w*.02f,w*.02f,paint)
+            paint.color = 0x99D8C6A7.toInt()
+            for (wrap in 0..2) canvas.drawLine(cx-w*.03f,h*(.70f+wrap*.035f)+bob,cx+w*.03f,h*(.68f+wrap*.035f)+bob,paint)
             paint.color = if (tier >= 21) 0xFFFFD27A.toInt() else 0xFF6D6255.toInt()
             canvas.drawCircle(cx,h*.84f+bob,w*.035f,paint)
             if (lateGame) {
@@ -204,9 +215,11 @@ class SwordCellView(
         }
     }
 
-    private fun tint(level: Int, alpha: Int): Int {
-        val colors = intArrayOf(0xFF72C8FF.toInt(),0xFF9B8CFF.toInt(),0xFFFFB85C.toInt(),0xFFFF78B7.toInt(),0xFF71E0B2.toInt())
-        val c = colors[(level-1).mod(colors.size)]
-        return (alpha.coerceIn(0,255) shl 24) or (c and 0x00FFFFFF)
+    private fun tint(level: Int, alpha: Int, seed: Int = variantSeed): Int {
+        // Per-cell hue offset prevents two swords of the same tier from sharing a tint.
+        val hue = ((level * 41 + kotlin.math.abs(seed % 360)) % 360).toFloat()
+        val saturation = if (level >= 21) .72f else if (level >= 8) .48f else .30f
+        val value = if (level >= 21) .96f else .78f
+        return Color.HSVToColor(alpha.coerceIn(0,255), floatArrayOf(hue,saturation,value))
     }
 }
