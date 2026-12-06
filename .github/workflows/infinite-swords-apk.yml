@@ -1,4 +1,4 @@
-name: Build Android APK # includes local sword AI
+name: Build Android APK # includes local sword AI, hero progression and artifact systems
 on:
   push:
     paths:
