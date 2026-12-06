@@ -23,7 +23,6 @@ class MainActivity : Activity() {
     private var isEnglish = false
     private var languageCode = "ru"
     private var coins = 40.0
-    private var shards = 0
     private var reincarnationPoints = 0
     private var reincarnationMultiplier = 1.0
     private var selected = -1
@@ -516,7 +515,6 @@ class MainActivity : Activity() {
                 board[source] = 0
                 animateCell(destination)
                 coins += 3.0 * (movingTier + 1)
-                if ((movingTier + 1) % 5 == 0) shards++
                 Unit
             }
             else -> {
@@ -550,7 +548,7 @@ class MainActivity : Activity() {
         if (!::goldStat.isInitialized) return
         goldStat.text = (if (isEnglish) "◆ GOLD\n" else "◆ ЗОЛОТО\n") + compactNumber(coins)
         incomeStat.text = (if (isEnglish) "INCOME / SEC\n+" else "ДОХОД / С\n+") + compactNumber(passiveIncome())
-        resourceStat.text = (if (isEnglish) "SHARDS " else "ОСКОЛКИ ") + shards + "   ⚔ " + swordCount() + "/25"
+        resourceStat.text = (if (isEnglish) "SWORDS " else "МЕЧИ ") + swordCount() + "/25"
         progressStat.text = "×" + "%.2f".format(reincarnationMultiplier) + "   " + (if (isEnglish) "RP " else "ОР ") + compactNumber(reincarnationPoints.toDouble())
         heroStats.text = if (isEnglish) "HERO · LV. $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УР. $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
         heroXpText.text = if (isEnglish) "XP $heroXp / ${xpForNextLevel()} · NEXT LEVEL: +10 HP / +2 DAMAGE" else "ОПЫТ $heroXp / ${xpForNextLevel()} · СЛЕД. УРОВЕНЬ: +10 ОЗ / +2 УРОНА"
@@ -1049,7 +1047,6 @@ class MainActivity : Activity() {
         board[12] = 1
         board[13] = 1
         coins = 40.0
-        shards = 0
         incomeLevel = 0
         damageLevel = 0
         speedLevel = 0
@@ -1534,7 +1531,6 @@ class MainActivity : Activity() {
             .putString("board", board.indices.filter { board[it] > 0 }.joinToString(",") { i -> "$i:${board[i]}" })
             .putLong("coinsMilli", (coins * 1000).coerceAtMost(Long.MAX_VALUE.toDouble()).toLong())
             .putString("coinsExact", coins.toString())
-            .putInt("shards", shards)
             .putInt("reincarnationPoints", reincarnationPoints)
             .putLong("reincarnationMultiplierMilli", (reincarnationMultiplier * 1000.0).toLong())
             .putInt("incomeLevel", incomeLevel)
@@ -1575,7 +1571,6 @@ class MainActivity : Activity() {
         val savedCoins = prefs.getString("coinsExact", null)?.toDoubleOrNull()
             ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
         coins = if (savedCoins.isFinite()) savedCoins.coerceAtLeast(0.0) else 40.0
-        shards = prefs.getInt("shards", 0).coerceAtLeast(0)
         reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceIn(0, 1_000_000_000)
         reincarnationMultiplier = (prefs.getLong("reincarnationMultiplierMilli", 1000L) / 1000.0).coerceIn(1.0, 1_000_000_000.0)
         incomeLevel = prefs.getInt("incomeLevel", 0).coerceIn(0, 1_000_000)
