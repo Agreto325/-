@@ -1289,6 +1289,8 @@ class MainActivity : Activity() {
         }
         bossView = bossArt
         bossAnimHitNext = false
+        bossAnimCriticalNext = false
+        bossAnimAbilityNext = null
         bossAnimAttackNext = false
         body.addView(bossArt, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.31f).toInt().coerceIn(180, 260))))
         body.addView(TextView(this).apply {
