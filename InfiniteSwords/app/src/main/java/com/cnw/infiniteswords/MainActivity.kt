@@ -1163,134 +1163,56 @@ class MainActivity : Activity() {
     }
     private fun showHero() {
         clearPageViewReferences()
-        val body = page("ГЕРОЙ", "Твой воин становится сильнее после каждой победы над боссом.")
+        val body = page(if (isEnglish) "HERO" else "ГЕРОЙ", if (isEnglish) "Earn XP from bosses. Hero level survives rebirth." else "Получай опыт за боссов. Уровень героя сохраняется при реинкарнации.")
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(7),dp(8),dp(7)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(14).toFloat() } }
         val portrait = HeroView(this)
         heroPagePortrait = portrait
         portrait.setHealth(heroHp.toFloat() / heroMaxHp())
-        body.addView(portrait, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.25f).toInt().coerceIn(125, 210))))
-        val heroPageStats = TextView(this).apply {
-            text = "УРОВЕНЬ " + heroLevel + "     " + heroHp + " / " + heroMaxHp() + " ОЗ"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(5))
-        }
-        heroPageStatsView = heroPageStats
-        body.addView(heroPageStats)
-        val xp = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = xpForNextLevel()
-            progress = heroXp
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91,174,255))
-        }
-        heroPageXpBar = xp
-        val xpText = TextView(this).apply {
-            text = "ОПЫТ ГЕРОЯ  " + heroXp + " / " + xpForNextLevel()
-            textSize = 12f
-            setTextColor(Color.rgb(165,184,224))
-            gravity = Gravity.CENTER
-        }
+        top.addView(portrait,LinearLayout.LayoutParams(dp(92),dp(106)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9),0,0,0) }
+        val stats = TextView(this).apply { text = (if (isEnglish) "LEVEL " else "УРОВЕНЬ ") + heroLevel + " · " + heroHp + "/" + heroMaxHp() + (if (isEnglish) " HP" else " ОЗ"); textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        heroPageStatsView = stats
+        info.addView(stats)
+        val xpText = TextView(this).apply { text = (if (isEnglish) "HERO XP " else "ОПЫТ ГЕРОЯ ") + heroXp + "/" + xpForNextLevel(); textSize = 10f; setTextColor(Color.rgb(165,184,224)) }
         heroPageXpTextView = xpText
-        body.addView(xpText)
-        body.addView(xp, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(6) })
-        body.addView(TextView(this).apply {
-            text = "РЕИНКАРНАЦИЯ  ·  ОБЩИЙ БОНУС ×${"%.2f".format(reincarnationMultiplier)}\nНАКОПЛЕНО  $reincarnationPoints ОР  ·  ЗА СБРОС +${reincarnationReward()} ОР"
-            textSize = 13f; setTextColor(Color.rgb(118, 207, 255)); gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, dp(8))
-        })
-        body.addView(makeButton("РЕИНКАРНИРОВАТЬ · СБРОСИТЬ ПРОГРЕСС", true).apply {
-            setOnClickListener { showReincarnationConfirm() }
-        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(6) })
-
-        val manaText = TextView(this).apply {
-            text = (if (isEnglish) "MANA" else "МАНА") + " · " + mana.toInt() + " / " + maxMana().toInt()
-            textSize = 17f; setTextColor(Color.rgb(118,207,255)); typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(5))
-        }
+        info.addView(xpText)
+        val xpBar = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max = xpForNextLevel(); progress = heroXp; progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(91,174,255)) }
+        heroPageXpBar = xpBar
+        info.addView(xpBar,LinearLayout.LayoutParams(-1,dp(8)).apply { topMargin = dp(4) })
+        info.addView(TextView(this).apply { text = "×" + "%.2f".format(reincarnationMultiplier) + "  ·  " + (if (isEnglish) "RP " else "ОР ") + reincarnationPoints + "  ·  +" + reincarnationReward(); textSize = 10f; setTextColor(Color.rgb(118,207,255)); setPadding(0,dp(6),0,0) })
+        top.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+        body.addView(top,LinearLayout.LayoutParams(-1,-2))
+        body.addView(makeButton(if (isEnglish) "EQUIPMENT · " + equippedArtifactIds.size + "/3" else "СНАРЯЖЕНИЕ · " + equippedArtifactIds.size + "/3",false).apply { setOnClickListener { showEquipment() } },LinearLayout.LayoutParams(-1,dp(39)).apply { topMargin = dp(5) })
+        body.addView(makeButton(if (isEnglish) "REBIRTH · +" + reincarnationReward() + " RP" else "РЕИНКАРНАЦИЯ · +" + reincarnationReward() + " ОР",true).apply { setOnClickListener { showReincarnationConfirm() } },LinearLayout.LayoutParams(-1,dp(40)).apply { topMargin = dp(4) })
+        val manaCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9),dp(6),dp(9),dp(6)); background = GradientDrawable().apply { setColor(Color.rgb(15,35,59)); cornerRadius = dp(11).toFloat() } }
+        val manaText = TextView(this).apply { text = (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt(); textSize = 12f; setTextColor(Color.rgb(118,207,255)); typeface = Typeface.DEFAULT_BOLD }
         heroPageManaTextView = manaText
-        body.addView(manaText)
-        val manaBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = maxMana().toInt().coerceAtLeast(1); progress = mana.toInt()
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(78,180,255))
-        }
+        manaCard.addView(manaText)
+        val manaBar = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max = maxMana().toInt().coerceAtLeast(1); progress = mana.toInt(); progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(78,180,255)) }
         heroPageManaBar = manaBar
-        body.addView(manaBar, LinearLayout.LayoutParams(-1, dp(10)))
-        body.addView(TextView(this).apply {
-            text = (if (isEnglish) "Regeneration: " else "Восстановление: ") +
-                "%.2f".format(manaRegenPerSecond()) + (if (isEnglish) " mana/sec" else " маны/с") +
-                (if (isEnglish) "\nMana cannot be restored by potions." else "\nЗелья не восстанавливают ману.")
-            textSize = 12f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER
-            setPadding(0, dp(5), 0, dp(8))
-        })
-        addManaUpgrade(body, true)
-        addManaUpgrade(body, false)
-
-        body.addView(TextView(this).apply {
-            text = if (isEnglish) "PERMANENT HERO SKILLS" else "ПОСТОЯННЫЕ НАВЫКИ ГЕРОЯ"
-            textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(22), 0, dp(5))
-        })
-        body.addView(TextView(this).apply {
-            text = if (isEnglish) "Unlock skills with rebirth points. Their ranks survive every reincarnation."
-                else "Открывай навыки за очки реинкарнации. Их уровни сохраняются после каждого перерождения."
-            textSize = 12f; setTextColor(Color.rgb(174,193,229)); setPadding(0, 0, 0, dp(8))
-        })
-        val skillRanks = intArrayOf(heroSkillStrike, heroSkillShield, heroSkillHeal)
-        val skillTitles = if (isEnglish) arrayOf("ARCANE STRIKE", "GUARDIAN AEGIS", "VITAL SURGE")
-            else arrayOf("ТАЙНЫЙ УДАР", "ЭГИДА ХРАНИТЕЛЯ", "ВСПЛЕСК ЖИЗНИ")
-        val skillInfo = if (isEnglish) arrayOf(
-            "Special attack: +35% skill damage per rank.",
-            "Blocks part of the next boss hit: 45% + 10% per rank.",
-            "Battle heal: restores 25% + 5% max HP per rank."
-        ) else arrayOf(
-            "Особый удар: +35% урона навыка за каждый ранг.",
-            "Защищает от следующего удара босса: 45% + 10% за ранг.",
-            "Лечение в бою: 25% + 5% от максимального ОЗ за ранг."
-        )
-        for (skill in 0..2) {
-            val cost = 3 + skillRanks[skill] * 3
-            body.addView(TextView(this).apply {
-                text = skillTitles[skill] + " · " + (if (isEnglish) "RANK " else "РАНГ ") + skillRanks[skill]
-                textSize = 14f; setTextColor(Color.rgb(255,218,145)); typeface = Typeface.DEFAULT_BOLD
-                setPadding(0, dp(11), 0, dp(3))
-            })
-            body.addView(TextView(this).apply {
-                text = skillInfo[skill]; textSize = 12f
-                setTextColor(Color.rgb(174,193,229)); setPadding(0, 0, 0, dp(5))
-            })
-            body.addView(makeButton(
-                (if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + cost + (if (isEnglish) " RP" else " ОР"),
-                skill == 0
-            ).apply {
-                isEnabled = reincarnationPoints >= cost
-                alpha = if (isEnabled) 1f else .45f
-                setOnClickListener {
-                    if (reincarnationPoints >= cost) {
-                        reincarnationPoints -= cost
-                        when (skill) { 0 -> heroSkillStrike++; 1 -> heroSkillShield++; else -> heroSkillHeal++ }
-                        saveGame()
-                        showHero()
-                    } else Toast.makeText(this@MainActivity,
-                        if (isEnglish) "Not enough rebirth points." else "Недостаточно очков реинкарнации.",
-                        Toast.LENGTH_SHORT).show()
-                }
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(3) })
+        manaCard.addView(manaBar,LinearLayout.LayoutParams(-1,dp(7)).apply { topMargin = dp(3) })
+        manaCard.addView(TextView(this).apply { text = (if (isEnglish) "REGEN " else "РЕГЕНЕРАЦИЯ ") + "%.2f".format(manaRegenPerSecond()) + (if (isEnglish) "/SEC · POTIONS DO NOT RESTORE MANA" else "/С · ЗЕЛЬЯ НЕ ВОССТАНАВЛИВАЮТ МАНУ"); textSize = 9f; setTextColor(Color.rgb(174,193,229)) })
+        body.addView(manaCard,LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(6) })
+        addManaUpgrade(body,true)
+        addManaUpgrade(body,false)
+        body.addView(TextView(this).apply { text = if (isEnglish) "COMBAT SKILLS · REBIRTH POINTS" else "БОЕВЫЕ НАВЫКИ · ОЧКИ РЕИНКАРНАЦИИ"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(0,dp(9),0,dp(3)) })
+        val ranks = intArrayOf(heroSkillStrike,heroSkillShield,heroSkillHeal)
+        val titles = if (isEnglish) arrayOf("ARCANE STRIKE","GUARDIAN AEGIS","VITAL SURGE") else arrayOf("ТАЙНЫЙ УДАР","ЭГИДА ХРАНИТЕЛЯ","ВСПЛЕСК ЖИЗНИ")
+        for (i in 0..2) {
+            val cost = 3 + ranks[i] * 3
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(TextView(this).apply { text = titles[i] + " · " + ranks[i]; textSize = 10f; setTextColor(Color.rgb(210,220,239)) },LinearLayout.LayoutParams(0,dp(34),1f))
+            row.addView(makeButton(cost.toString() + " RP",false).apply { textSize = 9f; isEnabled = reincarnationPoints >= cost; alpha = if (isEnabled) 1f else .45f; setOnClickListener { if (reincarnationPoints >= cost) { reincarnationPoints -= cost; when(i) { 0 -> heroSkillStrike++; 1 -> heroSkillShield++; else -> heroSkillHeal++ }; saveGame(); showHero() } } },LinearLayout.LayoutParams(dp(72),dp(32)))
+            body.addView(row)
         }
-
-        body.addView(TextView(this).apply {
-            text = upgradeDescription(3)
-            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); setPadding(0, dp(12), 0, dp(4))
-        })
-        body.addView(makeButton("ЖИВУЧЕСТЬ · УР. " + heroVitalityLevel + " · " + upgradeCost(heroVitalityLevel,4) + " ЗОЛОТА", false).apply {
-            setOnClickListener { buyUpgrade(3); showHero() }
-        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(16) })
-        body.addView(TextView(this).apply {
-            text = upgradeDescription(4)
-            textSize = 12f; setTextColor(Color.rgb(174, 193, 229)); setPadding(0, dp(12), 0, dp(4))
-        })
-        body.addView(makeButton("СИЛА · УР. " + heroPowerLevel + " · " + upgradeCost(heroPowerLevel,5) + " ЗОЛОТА", true).apply {
-            setOnClickListener { buyUpgrade(4); showHero() }
-        }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(8) })
-        showPage(body, 3)
+        body.addView(TextView(this).apply { text = if (isEnglish) "HERO ATTRIBUTES · GOLD" else "ХАРАКТЕРИСТИКИ ГЕРОЯ · ЗОЛОТО"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(0,dp(9),0,dp(3)) })
+        addHeroUpgradeCard(body,0,if(isEnglish) "ARMOR" else "БРОНЯ",if(isEnglish) "−4% incoming damage" else "−4% входящего урона")
+        addHeroUpgradeCard(body,1,if(isEnglish) "VAMPIRISM" else "ВАМПИРИЗМ",if(isEnglish) "+2% damage as HP" else "+2% урона возвращается в ОЗ")
+        addHeroUpgradeCard(body,2,if(isEnglish) "CRIT DAMAGE" else "КРИТ. УРОН",if(isEnglish) "+25% crit multiplier" else "+25% множителя крита")
+        addHeroUpgradeCard(body,3,if(isEnglish) "CRIT CHANCE" else "ШАНС КРИТА",if(isEnglish) "+2% critical chance" else "+2% шанса крита")
+        addHeroUpgradeCard(body,4,if(isEnglish) "VITALITY" else "ЖИВУЧЕСТЬ",if(isEnglish) "+25 max HP" else "+25 к максимальному ОЗ")
+        addHeroUpgradeCard(body,5,if(isEnglish) "POWER" else "СИЛА",if(isEnglish) "+1% sword damage" else "+1% к урону мечей")
+        showPage(body,3)
     }
 
     private fun showBoss() {
