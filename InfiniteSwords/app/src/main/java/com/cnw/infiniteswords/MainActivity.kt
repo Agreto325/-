@@ -32,7 +32,6 @@ class MainActivity : Activity() {
     private var isEnglish = false
     private var languageCode = "ru"
     private var coins = 40.0
-    private var opBalance = 0L
     private var adIncomeBoostUntil = 0L
     private var adBossRewardBoostPending = false
     private var rewardedAdLoader: RewardedAdLoader? = null
@@ -452,7 +451,7 @@ class MainActivity : Activity() {
             textSize = 11f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER
             setPadding(dp(6),dp(3),dp(6),dp(8))
         })
-        body.addView(makeButton(if (isEnglish) "WATCH · +50 OP" else "СМОТРЕТЬ · +50 OP", true).apply {
+        body.addView(makeButton(if (isEnglish) "WATCH · +50 RP" else "СМОТРЕТЬ · +50 ОР", true).apply {
             setOnClickListener { requestAdReward("op") }
         }, LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin = dp(4) })
         body.addView(makeButton(if (isEnglish) "WATCH · 2× INCOME FOR 5 MIN" else "СМОТРЕТЬ · 2× ДОХОДА НА 5 МИН", false).apply {
@@ -611,8 +610,7 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::goldStat.isInitialized) return
-        goldStat.text = (if (isEnglish) "◆ GOLD  " else "◆ ЗОЛОТО  ") + compactNumber(coins) + "\n" +
-            (if (isEnglish) "◆ OP  " else "◆ OP  ") + compactNumber(opBalance.toDouble())
+        goldStat.text = (if (isEnglish) "◆ GOLD  " else "◆ ЗОЛОТО  ") + compactNumber(coins)
         resourceStat.text = (if (isEnglish) "SWORDS " else "МЕЧИ ") + swordCount() + "/25"
         progressStat.text = "×" + "%.2f".format(reincarnationMultiplier) + "   " + (if (isEnglish) "RP " else "ОР ") + compactNumber(reincarnationPoints.toDouble())
         heroStats.text = if (isEnglish) "HERO · LV. $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УР. $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
@@ -1607,8 +1605,10 @@ class MainActivity : Activity() {
     private fun grantAdReward(rewardType: String) {
         when (rewardType) {
             "op" -> {
-                opBalance = (opBalance + 50L).coerceAtMost(Long.MAX_VALUE)
-                Toast.makeText(this, if (isEnglish) "+50 OP received!" else "Получено +50 OP!", Toast.LENGTH_LONG).show()
+                reincarnationPoints = (reincarnationPoints.toLong() + 50L).coerceAtMost(1_000_000_000L).toInt()
+                saveGame()
+                refreshUi()
+                Toast.makeText(this, if (isEnglish) "+50 reincarnation points received!" else "Получено +50 очков реинкарнации!", Toast.LENGTH_LONG).show()
             }
             "income" -> {
                 val now = System.currentTimeMillis()
@@ -1753,7 +1753,6 @@ class MainActivity : Activity() {
             .putString("board", board.indices.filter { board[it] > 0 }.joinToString(",") { i -> "$i:${board[i]}" })
             .putLong("coinsMilli", (coins * 1000).coerceAtMost(Long.MAX_VALUE.toDouble()).toLong())
             .putString("coinsExact", coins.toString())
-            .putLong("opBalance", opBalance)
             .putLong("adIncomeBoostUntil", adIncomeBoostUntil)
             .putBoolean("adBossRewardBoostPending", adBossRewardBoostPending)
             .putInt("reincarnationPoints", reincarnationPoints)
@@ -1798,7 +1797,6 @@ class MainActivity : Activity() {
         val savedCoins = prefs.getString("coinsExact", null)?.toDoubleOrNull()
             ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
         coins = if (savedCoins.isFinite()) savedCoins.coerceAtLeast(0.0) else 40.0
-        opBalance = prefs.getLong("opBalance", 0L).coerceAtLeast(0L)
         adIncomeBoostUntil = prefs.getLong("adIncomeBoostUntil", 0L).coerceAtLeast(0L)
         adBossRewardBoostPending = prefs.getBoolean("adBossRewardBoostPending", false)
         reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceIn(0, 1_000_000_000)
