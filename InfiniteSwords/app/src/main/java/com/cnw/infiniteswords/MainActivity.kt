@@ -17,12 +17,30 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.*
 import kotlin.random.Random
+import com.yandex.mobile.ads.common.AdRequest
+import com.yandex.mobile.ads.common.AdRequestError
+import com.yandex.mobile.ads.common.AdError
+import com.yandex.mobile.ads.common.ImpressionData
+import com.yandex.mobile.ads.rewarded.Reward
+import com.yandex.mobile.ads.rewarded.RewardedAd
+import com.yandex.mobile.ads.rewarded.RewardedAdEventListener
+import com.yandex.mobile.ads.rewarded.RewardedAdLoader
+import com.yandex.mobile.ads.rewarded.RewardedAdLoadListener
 
 class MainActivity : Activity() {
     private val board = IntArray(25)
     private var isEnglish = false
     private var languageCode = "ru"
     private var coins = 40.0
+    private var adIncomeBoostUntil = 0L
+    private var adBossRewardBoostPending = false
+    private var rewardedAdLoader: RewardedAdLoader? = null
+    private var rewardedAd: RewardedAd? = null
+    private var pendingAdReward: String? = null
+    private var activeAdReward: String? = null
+    private var isRewardedAdLoading = false
+    private var rewardGrantedForCurrentAd = false
+    private val rewardedAdUnitId = "demo-rewarded-yandex"
     private var reincarnationPoints = 0
     private var reincarnationMultiplier = 1.0
     private var maxSwordTier = 30
@@ -254,6 +272,7 @@ class MainActivity : Activity() {
         translateTree(forgeScreen)
         setContentView(forgeScreen)
         refreshUi()
+        initializeRewardedAds()
         loadLocalAiModel()
         lastTick = System.currentTimeMillis()
         handler.postDelayed(tick, 1000)
@@ -416,12 +435,48 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        val body = page(if (isEnglish) "LANGUAGE" else "ЯЗЫК", if (isEnglish) "Choose interface language." else "Выбери язык интерфейса.")
+        val body = page(if (isEnglish) "LANGUAGE & REWARDS" else "ЯЗЫК И БОНУСЫ", if (isEnglish) "Choose interface language and optional ad rewards." else "Выбери язык интерфейса и дополнительные бонусы за рекламу.")
         val options = arrayOf("ru" to "РУССКИЙ", "en" to "ENGLISH", "es" to "ESPAÑOL", "de" to "DEUTSCH")
         options.forEach { option ->
             body.addView(makeButton((if (languageCode == option.first) "✓ " else "") + option.second, languageCode == option.first).apply { setOnClickListener { setLanguage(option.first) } }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5) })
         }
         body.addView(TextView(this).apply { text = if (isEnglish) "INFINITE SWORDS 3D keeps its English title in every language." else "Название INFINITE SWORDS 3D не переводится."; textSize = 11f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER; setPadding(0,dp(12),0,dp(5)) })
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "OPTIONAL REWARDED ADS · TEST MODE" else "ДОБРОВОЛЬНАЯ РЕКЛАМА · ТЕСТОВЫЙ РЕЖИМ"
+            textSize = 14f; setTextColor(Color.rgb(118,207,255)); typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setPadding(0,dp(18),0,dp(5))
+        })
+        body.addView(TextView(this).apply {
+            text = if (isEnglish) "Watch an ad only if you want to. Rewards are granted only after Yandex confirms the completed ad." else "Смотри рекламу только по желанию. Награда начисляется только после подтверждения Яндексом полного просмотра."
+            textSize = 11f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER
+            setPadding(dp(6),dp(3),dp(6),dp(8))
+        })
+        body.addView(makeButton(if (isEnglish) "WATCH · +50 GOLD" else "СМОТРЕТЬ · +50 ЗОЛОТА", true).apply {
+            setOnClickListener { requestAdReward("coins") }
+        }, LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin = dp(4) })
+        body.addView(makeButton(if (isEnglish) "WATCH · 2× INCOME FOR 5 MIN" else "СМОТРЕТЬ · 2× ДОХОДА НА 5 МИН", false).apply {
+            setOnClickListener { requestAdReward("income") }
+        }, LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin = dp(5) })
+        body.addView(makeButton(if (isEnglish) "WATCH · +50% NEXT BOSS REWARD" else "СМОТРЕТЬ · +50% К НАГРАДЕ БОССА", false).apply {
+            setOnClickListener { requestAdReward("boss") }
+        }, LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin = dp(5) })
+        val boostStatus = when {
+            adIncomeBoostUntil > System.currentTimeMillis() -> {
+                val remaining = ((adIncomeBoostUntil - System.currentTimeMillis()) / 60000L).coerceAtLeast(1L)
+                if (isEnglish) "Income boost active: 2× · about $remaining min left." else "Ускорение дохода активно: 2× · осталось около $remaining мин."
+            }
+            else -> if (isEnglish) "Income boost: inactive." else "Ускорение дохода: не активно."
+        }
+        val bossStatus = if (adBossRewardBoostPending) {
+            if (isEnglish) "Boss bonus is ready for the next victory." else "Бонус босса ожидает следующей победы."
+        } else {
+            if (isEnglish) "No pending boss bonus." else "Бонус босса не активирован."
+        }
+        body.addView(TextView(this).apply {
+            text = "$boostStatus\n$bossStatus\n" + (if (isEnglish) "Yandex demo ad unit is used; no real ads or payouts are enabled." else "Используется демоблок Яндекса; реальные объявления и выплаты не включены.")
+            textSize = 11f; setTextColor(Color.rgb(145,164,203)); gravity = Gravity.CENTER
+            setPadding(dp(6),dp(10),dp(6),dp(10))
+        })
         showPage(body,0)
     }
 
@@ -468,7 +523,8 @@ class MainActivity : Activity() {
             .2 * 2.25.pow((tier - 1).coerceAtMost(999).toDouble()) *
                 (1.0 + masteryRanks(tier) * .08)
         }
-        return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier
+        val adMultiplier = if (System.currentTimeMillis() < adIncomeBoostUntil) 2.0 else 1.0
+        return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier * adMultiplier
     }
     private fun totalDamage(): Int {
         val base = board.filter { it > 0 }.sumOf { tier ->
@@ -1432,7 +1488,9 @@ class MainActivity : Activity() {
             if (cooldown > 0) strikeCooldown = cooldown
         }
         if (bossHpLeft == 0) {
-            coins += (boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0)
+            val adBossMultiplier = if (adBossRewardBoostPending) 1.5 else 1.0
+            coins += (boss.reward * reincarnationMultiplier * adBossMultiplier).coerceAtMost(1_000_000_000.0)
+            adBossRewardBoostPending = false
             awardBossExperience(bossWins)
             rollArtifactDrop()
             bossWins++
@@ -1443,6 +1501,123 @@ class MainActivity : Activity() {
         refreshUi()
         saveGame()
         saveBossProgress()
+    }
+
+    private fun initializeRewardedAds() {
+        rewardedAdLoader = RewardedAdLoader(this)
+        loadRewardedAd()
+    }
+
+    private fun requestAdReward(rewardType: String) {
+        if (isActivityDestroyed || isRewardedAdShowing) return
+        pendingAdReward = rewardType
+        val loadedAd = rewardedAd
+        if (loadedAd != null) {
+            pendingAdReward = null
+            showRewardedAd(loadedAd, rewardType)
+            return
+        }
+        Toast.makeText(this, if (isEnglish) "Loading a test ad…" else "Загружаю тестовую рекламу…", Toast.LENGTH_SHORT).show()
+        loadRewardedAd()
+    }
+
+    private var isRewardedAdShowing = false
+
+    private fun loadRewardedAd() {
+        if (isActivityDestroyed || isRewardedAdLoading || rewardedAd != null) return
+        val loader = rewardedAdLoader ?: RewardedAdLoader(this).also { rewardedAdLoader = it }
+        isRewardedAdLoading = true
+        val request = AdRequest.Builder(rewardedAdUnitId).build()
+        loader.loadAd(request, object : RewardedAdLoadListener {
+            override fun onAdLoaded(ad: RewardedAd) {
+                isRewardedAdLoading = false
+                if (isActivityDestroyed) {
+                    ad.setAdEventListener(null)
+                    return
+                }
+                rewardedAd = ad
+                val requestedReward = pendingAdReward
+                if (requestedReward != null) {
+                    pendingAdReward = null
+                    showRewardedAd(ad, requestedReward)
+                }
+            }
+
+            override fun onAdFailedToLoad(error: AdRequestError) {
+                isRewardedAdLoading = false
+                pendingAdReward = null
+                if (!isActivityDestroyed) {
+                    Toast.makeText(this@MainActivity,
+                        if (isEnglish) "Test ad is unavailable. Try again later." else "Тестовая реклама пока недоступна. Попробуй позже.",
+                        Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+    }
+
+    private fun showRewardedAd(ad: RewardedAd, rewardType: String) {
+        if (isActivityDestroyed || isRewardedAdShowing) return
+        activeAdReward = rewardType
+        rewardGrantedForCurrentAd = false
+        isRewardedAdShowing = true
+        ad.setAdEventListener(object : RewardedAdEventListener {
+            override fun onAdShown() = Unit
+
+            override fun onAdFailedToShow(error: AdError) {
+                finishRewardedAd(ad)
+                if (!isActivityDestroyed) {
+                    Toast.makeText(this@MainActivity,
+                        if (isEnglish) "Ad could not be shown. No reward was used." else "Не удалось показать рекламу. Бонус не потрачен.",
+                        Toast.LENGTH_LONG).show()
+                }
+                loadRewardedAd()
+            }
+
+            override fun onAdDismissed() {
+                finishRewardedAd(ad)
+                loadRewardedAd()
+            }
+
+            override fun onAdClicked() = Unit
+            override fun onAdImpression(impressionData: ImpressionData?) = Unit
+
+            override fun onRewarded(reward: Reward) {
+                if (rewardGrantedForCurrentAd) return
+                rewardGrantedForCurrentAd = true
+                grantAdReward(rewardType)
+            }
+        })
+        ad.show(this)
+    }
+
+    private fun finishRewardedAd(ad: RewardedAd) {
+        ad.setAdEventListener(null)
+        if (rewardedAd === ad) rewardedAd = null
+        activeAdReward = null
+        isRewardedAdShowing = false
+    }
+
+    private fun grantAdReward(rewardType: String) {
+        when (rewardType) {
+            "coins" -> {
+                coins += 50.0 * reincarnationMultiplier
+                Toast.makeText(this, if (isEnglish) "+50 gold received!" else "Получено +50 золота!", Toast.LENGTH_LONG).show()
+            }
+            "income" -> {
+                val now = System.currentTimeMillis()
+                adIncomeBoostUntil = maxOf(now, adIncomeBoostUntil) + 5L * 60L * 1000L
+                Toast.makeText(this, if (isEnglish) "Income doubled for 5 minutes!" else "Доход удвоен на 5 минут!", Toast.LENGTH_LONG).show()
+            }
+            "boss" -> {
+                adBossRewardBoostPending = true
+                Toast.makeText(this, if (isEnglish) "Next boss victory reward +50%!" else "Награда за следующего босса увеличена на 50%!", Toast.LENGTH_LONG).show()
+            }
+        }
+        saveGame()
+        if (!isActivityDestroyed) {
+            refreshUi()
+            if (activeTab == 0) showSettings()
+        }
     }
 
     private fun loadLocalAiModel() {
@@ -1571,6 +1746,8 @@ class MainActivity : Activity() {
             .putString("board", board.indices.filter { board[it] > 0 }.joinToString(",") { i -> "$i:${board[i]}" })
             .putLong("coinsMilli", (coins * 1000).coerceAtMost(Long.MAX_VALUE.toDouble()).toLong())
             .putString("coinsExact", coins.toString())
+            .putLong("adIncomeBoostUntil", adIncomeBoostUntil)
+            .putBoolean("adBossRewardBoostPending", adBossRewardBoostPending)
             .putInt("reincarnationPoints", reincarnationPoints)
             .putLong("reincarnationMultiplierMilli", (reincarnationMultiplier * 1000.0).toLong())
             .putInt("incomeLevel", incomeLevel)
@@ -1613,6 +1790,8 @@ class MainActivity : Activity() {
         val savedCoins = prefs.getString("coinsExact", null)?.toDoubleOrNull()
             ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
         coins = if (savedCoins.isFinite()) savedCoins.coerceAtLeast(0.0) else 40.0
+        adIncomeBoostUntil = prefs.getLong("adIncomeBoostUntil", 0L).coerceAtLeast(0L)
+        adBossRewardBoostPending = prefs.getBoolean("adBossRewardBoostPending", false)
         reincarnationPoints = prefs.getInt("reincarnationPoints", 0).coerceIn(0, 1_000_000_000)
         reincarnationMultiplier = (prefs.getLong("reincarnationMultiplierMilli", 1000L) / 1000.0).coerceIn(1.0, 1_000_000_000.0)
         incomeLevel = prefs.getInt("incomeLevel", 0).coerceIn(0, 1_000_000)
@@ -1713,6 +1892,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         isActivityDestroyed = true
+        rewardedAd?.setAdEventListener(null)
+        rewardedAd = null
+        rewardedAdLoader = null
         handler.removeCallbacks(tick)
         bossView?.pauseAnimation()
         arsenalPreviewView?.onPause()
