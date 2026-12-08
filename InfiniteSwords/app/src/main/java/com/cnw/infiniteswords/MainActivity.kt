@@ -1257,14 +1257,16 @@ class MainActivity : Activity() {
         return (base * (level + 1.0).pow(2.0) * 1.12.pow(level.toDouble())).coerceAtMost(9_000_000_000_000_000.0).roundToLong()
     }
 
-    private fun buyHeroUpgrade(kind: Int) {
+    private fun buyHeroUpgrade(kind: Int): Boolean {
         val level = when(kind) { 0 -> heroArmorLevel; 1 -> heroVampirismLevel; 2 -> heroCritDamageLevel; 3 -> heroCritChanceLevel; 4 -> heroVitalityLevel; else -> heroPowerLevel }
-        if (kind == 1 && level >= 50) return
+        if (kind == 1 && level >= 50) return false
         val cost = heroUpgradeCost(level,kind)
-        if (coins < cost.toDouble()) { Unit; return }
+        if (coins < cost.toDouble()) return false
         coins -= cost.toDouble()
         when(kind) { 0 -> heroArmorLevel++; 1 -> heroVampirismLevel = (heroVampirismLevel + 1).coerceAtMost(50); 2 -> heroCritDamageLevel++; 3 -> heroCritChanceLevel++; 4 -> { heroVitalityLevel++; heroHp = (heroHp + 25).coerceAtMost(heroMaxHp()) }; else -> heroPowerLevel++ }
-        saveGame(); refreshUi()
+        saveGame()
+        refreshUi()
+        return true
     }
 
     private fun addHeroUpgradeCard(body: LinearLayout, kind: Int, title: String, description: String) {
@@ -1272,11 +1274,32 @@ class MainActivity : Activity() {
         val cost = heroUpgradeCost(level,kind)
         val capped = kind == 1 && level >= 50
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(5),dp(6),dp(5)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(10).toFloat(); setStroke(dp(1),Color.rgb(38,58,91)) } }
-        val shownDescription = if (kind == 1) (if (isEnglish) "+0.05% · " else "+0,05% · ") + "%.2f".format(level.coerceAtMost(50) * .05) + (if (isEnglish) "/2.5% max" else "/2,5% максимум") else if (kind == 4) (if (isEnglish) "+25 max HP · +3 HP/sec" else "+25 к макс. ОЗ · +3 ОЗ/с") else description
-        row.addView(TextView(this).apply { text = title + " · " + level + "\n" + shownDescription; textSize = 10f; setTextColor(Color.rgb(210,220,239)); maxLines = 2 }, LinearLayout.LayoutParams(0,-2,1f))
-        row.addView(makeButton(if(capped) "MAX" else compactNumber(cost.toDouble()) + " зол.",false).apply { textSize = 9f; isEnabled = !capped; alpha = if(capped) .4f else 1f; setOnClickListener { val keepY = pageScrollView?.scrollY ?: 0; buyHeroUpgrade(kind); showHero(keepY) } }, LinearLayout.LayoutParams(dp(84),dp(36)))
+        fun descriptionFor(currentLevel: Int): String =
+            if (kind == 1) (if (isEnglish) "+0.01% · " else "+0,01% · ") + "%.2f".format(currentLevel.coerceAtMost(50) * .01) + (if (isEnglish) "/0.5% max" else "/0,5% максимум")
+            else if (kind == 4) (if (isEnglish) "+25 max HP · +3 HP/sec" else "+25 к макс. ОЗ · +3 ОЗ/с") else description
+        val details = TextView(this).apply { text = title + " · " + level + "\n" + descriptionFor(level); textSize = 10f; setTextColor(Color.rgb(210,220,239)); maxLines = 2 }
+        row.addView(details, LinearLayout.LayoutParams(0,-2,1f))
+        val upgradeButton = makeButton(if(capped) "MAX" else compactNumber(cost.toDouble()) + " зол.",false)
+        upgradeButton.textSize = 9f
+        upgradeButton.isEnabled = !capped
+        upgradeButton.alpha = if(capped) .4f else 1f
+        upgradeButton.setOnClickListener {
+            if (buyHeroUpgrade(kind)) {
+                val newLevel = when(kind) { 0 -> heroArmorLevel; 1 -> heroVampirismLevel; 2 -> heroCritDamageLevel; 3 -> heroCritChanceLevel; 4 -> heroVitalityLevel; else -> heroPowerLevel }
+                val newCost = heroUpgradeCost(newLevel,kind)
+                val newCapped = kind == 1 && newLevel >= 50
+                details.text = title + " · " + newLevel + "\n" + descriptionFor(newLevel)
+                upgradeButton.text = if(newCapped) "MAX" else compactNumber(newCost.toDouble()) + " зол."
+                upgradeButton.isEnabled = !newCapped
+                upgradeButton.alpha = if(newCapped) .4f else 1f
+                heroPageStatsView?.text = (if (isEnglish) "LEVEL " else "УРОВЕНЬ ") + heroLevel + " · " + heroHp + "/" + heroMaxHp() + (if (isEnglish) " HP" else " ОЗ")
+                heroPagePortrait?.setHealth(heroHp.toFloat() / heroMaxHp())
+            }
+        }
+        row.addView(upgradeButton, LinearLayout.LayoutParams(dp(84),dp(36)))
         body.addView(row,LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(4) })
     }
+
     private fun showHero(restoreScrollY: Int = 0) {
         clearPageViewReferences()
         val body = page(if (isEnglish) "HERO" else "ГЕРОЙ", "")
@@ -1315,15 +1338,33 @@ class MainActivity : Activity() {
         val ranks = intArrayOf(heroSkillStrike,heroSkillShield,heroSkillHeal)
         val titles = if (isEnglish) arrayOf("ARCANE STRIKE","GUARDIAN AEGIS","VITAL SURGE") else arrayOf("ТАЙНЫЙ УДАР","ЭГИДА ХРАНИТЕЛЯ","ВСПЛЕСК ЖИЗНИ")
         for (i in 0..2) {
-            val cost = 3 + ranks[i] * 3
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            row.addView(TextView(this).apply { text = titles[i] + " · " + ranks[i]; textSize = 10f; setTextColor(Color.rgb(210,220,239)) },LinearLayout.LayoutParams(0,dp(34),1f))
-            row.addView(makeButton(cost.toString() + " RP",false).apply { textSize = 9f; isEnabled = reincarnationPoints >= cost; alpha = if (isEnabled) 1f else .45f; setOnClickListener { if (reincarnationPoints >= cost) { reincarnationPoints -= cost; when(i) { 0 -> heroSkillStrike++; 1 -> heroSkillShield++; else -> heroSkillHeal++ }; saveGame(); showHero() } } },LinearLayout.LayoutParams(dp(72),dp(32)))
+            val rankText = TextView(this).apply { text = titles[i] + " · " + ranks[i]; textSize = 10f; setTextColor(Color.rgb(210,220,239)) }
+            row.addView(rankText,LinearLayout.LayoutParams(0,dp(34),1f))
+            val skillButton = makeButton((3 + ranks[i] * 3).toString() + " RP",false).apply {
+                textSize = 9f; isEnabled = reincarnationPoints >= 3 + ranks[i] * 3; alpha = if (isEnabled) 1f else .45f
+                setOnClickListener {
+                    val currentRank = when(i) { 0 -> heroSkillStrike; 1 -> heroSkillShield; else -> heroSkillHeal }
+                    val currentCost = 3 + currentRank * 3
+                    if (reincarnationPoints >= currentCost) {
+                        reincarnationPoints -= currentCost
+                        when(i) { 0 -> heroSkillStrike++; 1 -> heroSkillShield++; else -> heroSkillHeal++ }
+                        val updatedRank = currentRank + 1
+                        val updatedCost = 3 + updatedRank * 3
+                        rankText.text = titles[i] + " · " + updatedRank
+                        text = "$updatedCost RP"
+                        saveGame(); refreshUi()
+                        isEnabled = reincarnationPoints >= updatedCost
+                        alpha = if (isEnabled) 1f else .45f
+                    }
+                }
+            }
+            row.addView(skillButton,LinearLayout.LayoutParams(dp(72),dp(32)))
             body.addView(row)
         }
         body.addView(TextView(this).apply { text = if (isEnglish) "HERO ATTRIBUTES · GOLD" else "ХАРАКТЕРИСТИКИ ГЕРОЯ · ЗОЛОТО"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(0,dp(9),0,dp(3)) })
         addHeroUpgradeCard(body,0,if(isEnglish) "ARMOR" else "БРОНЯ",if(isEnglish) "−4% incoming damage" else "−4% входящего урона")
-        addHeroUpgradeCard(body,1,if(isEnglish) "VAMPIRISM" else "ВАМПИРИЗМ",if(isEnglish) "0.05% per level · max 2.5%" else "0,05% за уровень · максимум 2,5%")
+        addHeroUpgradeCard(body,1,if(isEnglish) "VAMPIRISM" else "ВАМПИРИЗМ",if(isEnglish) "0.01% per level · max 0.5%" else "0,01% за уровень · максимум 0,5%")
         addHeroUpgradeCard(body,2,if(isEnglish) "CRIT DAMAGE" else "КРИТ. УРОН",if(isEnglish) "+25% crit multiplier" else "+25% множителя крита")
         addHeroUpgradeCard(body,3,if(isEnglish) "CRIT CHANCE" else "ШАНС КРИТА",if(isEnglish) "+2% critical chance" else "+2% шанса крита")
         addHeroUpgradeCard(body,4,if(isEnglish) "VITALITY" else "ЖИВУЧЕСТЬ",if(isEnglish) "+25 max HP · +3 HP/sec" else "+25 к максимальному ОЗ · +3 ОЗ/с")
@@ -1459,7 +1500,7 @@ class MainActivity : Activity() {
             val critical = Random.nextDouble() < critChance
             if (critical) damage = (damage * (1.5 + heroCritDamageLevel * 0.25 + artifactBonus("CRIT_DAMAGE") * 0.15)).roundToInt()
             bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
-            val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.0005).coerceAtMost(0.025)
+            val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.0001).coerceAtMost(0.005)
             if (vampirism > 0.0) heroHp = (heroHp + (damage * vampirism).roundToInt()).coerceAtMost(heroMaxHp())
             if (critical) bossAnimCriticalNext = true
         }
