@@ -527,8 +527,10 @@ class MainActivity : Activity() {
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier * adMultiplier
     }
     private fun totalDamage(): Int {
+        // A merge must never reduce damage: each tier is worth exactly two swords of the previous tier.
         val base = board.filter { it > 0 }.sumOf { tier ->
-            tier.coerceAtMost(maxSwordTier).toDouble().pow(1.45) * (1.0 + masteryRanks(tier) * .12)
+            2.0.pow((tier.coerceAtMost(maxSwordTier) - 1).coerceAtLeast(0)) *
+                (1.0 + masteryRanks(tier) * .12)
         }
         val runDamage = base * (1.0 + damageLevel * .18) * reincarnationMultiplier
         return (runDamage * (1.0 + heroPowerLevel * 0.01)).roundToInt().coerceAtLeast(1) + (heroLevel - 1) * 2
