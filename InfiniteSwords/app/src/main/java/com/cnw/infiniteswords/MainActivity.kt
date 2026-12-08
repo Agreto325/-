@@ -40,7 +40,7 @@ class MainActivity : Activity() {
     private var activeAdReward: String? = null
     private var isRewardedAdLoading = false
     private var rewardGrantedForCurrentAd = false
-    private val rewardedAdUnitId = "demo-rewarded-yandex"
+    private val rewardedAdUnitId = "R-M-20619783-1"
     private var reincarnationPoints = 0
     private var reincarnationMultiplier = 1.0
     private var maxSwordTier = 30
