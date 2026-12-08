@@ -636,7 +636,8 @@ class MainActivity : Activity() {
         if (!::goldStat.isInitialized) return
         goldStat.text = (if (isEnglish) "◆ GOLD  " else "◆ ЗОЛОТО  ") + compactNumber(coins)
         val incomePerSecond = passiveIncome()
-        incomeStat.text = if (isEnglish) "◆ +${compactNumber(incomePerSecond)}/sec" else "◆ +${compactNumber(incomePerSecond)}/сек"
+        val incomeText = formatIncomeRate(incomePerSecond)
+        incomeStat.text = if (isEnglish) "◆ +$incomeText/sec" else "◆ +$incomeText/сек"
         resourceStat.text = (if (isEnglish) "SWORDS " else "МЕЧИ ") + swordCount() + "/25"
         progressStat.text = "×" + "%.2f".format(reincarnationMultiplier) + "   " + (if (isEnglish) "RP " else "ОР ") + compactNumber(reincarnationPoints.toDouble())
         heroStats.text = if (isEnglish) "HERO · LV. $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УР. $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
@@ -1745,6 +1746,14 @@ class MainActivity : Activity() {
                 connection?.disconnect()
             }
         }, "sword-ai-model-download").start()
+    }
+
+    private fun formatIncomeRate(value: Double): String {
+        val safeValue = value.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+        if (safeValue >= 1000.0) return compactNumber(safeValue)
+        val locale = if (isEnglish) java.util.Locale.US else java.util.Locale("ru", "RU")
+        val pattern = if (safeValue < 10.0) "%.2f" else if (safeValue < 100.0) "%.1f" else "%.0f"
+        return String.format(locale, pattern, safeValue)
     }
 
     private fun compactNumber(value: Double): String {
