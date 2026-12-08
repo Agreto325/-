@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Color
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -121,6 +123,26 @@ class MainActivity : Activity() {
     private lateinit var shopButton: Button
     private lateinit var forgeScreen: View
     private val handler = Handler(Looper.getMainLooper())
+    private var soundEnabled = true
+    private var toneGenerator: ToneGenerator? = null
+
+    private fun playSound(kind: String) {
+        if (!soundEnabled || isActivityDestroyed) return
+        try {
+            val generator = toneGenerator ?: ToneGenerator(AudioManager.STREAM_MUSIC, 65).also { toneGenerator = it }
+            when (kind) {
+                "merge" -> { generator.startTone(ToneGenerator.TONE_PROP_ACK, 110) }
+                "move" -> { generator.startTone(ToneGenerator.TONE_PROP_BEEP, 55) }
+                "buy" -> { generator.startTone(ToneGenerator.TONE_PROP_PROMPT, 90) }
+                "hit" -> { generator.startTone(ToneGenerator.TONE_PROP_NACK, 75) }
+                "critical" -> { generator.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 140) }
+                "victory" -> {
+                    generator.startTone(ToneGenerator.TONE_PROP_ACK, 120)
+                    handler.postDelayed({ if (!isActivityDestroyed && soundEnabled) generator.startTone(ToneGenerator.TONE_PROP_ACK, 180) }, 150)
+                }
+            }
+        } catch (_: RuntimeException) { }
+    }
     private val tick = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
@@ -565,6 +587,7 @@ class MainActivity : Activity() {
         val targetTier = board[destination]
         when {
             targetTier == 0 -> {
+                playSound("move")
                 board[destination] = movingTier
                 board[source] = 0
                 animateCell(destination)
@@ -574,6 +597,7 @@ class MainActivity : Activity() {
                 Unit
             }
             targetTier == movingTier -> {
+                playSound("merge")
                 board[destination] = movingTier + 1
                 board[source] = 0
                 animateCell(destination)
@@ -581,6 +605,7 @@ class MainActivity : Activity() {
                 Unit
             }
             else -> {
+                playSound("move")
                 board[source] = targetTier
                 board[destination] = movingTier
                 animateCell(source)
@@ -816,6 +841,7 @@ class MainActivity : Activity() {
             return
         }
         coins -= cost.toDouble()
+        playSound("buy")
         val empty = board.indices.filter { board[it] == 0 }
         board[empty.random()] = level
         refreshUi(); saveGame()
@@ -1499,6 +1525,7 @@ class MainActivity : Activity() {
             val critical = Random.nextDouble() < critChance
             if (critical) damage = (damage * (1.5 + heroCritDamageLevel * 0.25 + artifactBonus("CRIT_DAMAGE") * 0.15)).roundToInt()
             bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
+            playSound(if (critical) "critical" else "hit")
             val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.0001).coerceAtMost(0.005)
             if (vampirism > 0.0) heroHp = (heroHp + (damage * vampirism).roundToInt()).coerceAtMost(heroMaxHp())
             if (critical) bossAnimCriticalNext = true
@@ -1529,6 +1556,7 @@ class MainActivity : Activity() {
             if (cooldown > 0) strikeCooldown = cooldown
         }
         if (bossHpLeft == 0) {
+            playSound("victory")
             val adBossMultiplier = if (adBossRewardBoostPending) 1.5 else 1.0
             val bossGoldReward = (boss.reward * reincarnationMultiplier * adBossMultiplier).coerceAtMost(1_000_000_000.0)
             coins += bossGoldReward
@@ -1957,6 +1985,8 @@ class MainActivity : Activity() {
         handler.removeCallbacks(tick)
         bossView?.pauseAnimation()
         arsenalPreviewView?.onPause()
+        toneGenerator?.release()
+        toneGenerator = null
         super.onDestroy()
     }
 }
