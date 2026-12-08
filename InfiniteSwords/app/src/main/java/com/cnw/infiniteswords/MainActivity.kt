@@ -1744,39 +1744,50 @@ class MainActivity : Activity() {
     }
 
     private fun addManaUpgrade(body: LinearLayout, capacity: Boolean) {
-        val level = if (capacity) manaCapacityLevel else manaRegenLevel
-        val cost = (120.0 * 1.65.pow(level.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
-        val title = if (capacity) {
-            if (isEnglish) "MANA CAPACITY · LV. $level" else "ЗАПАС МАНЫ · УР. $level"
-        } else {
-            if (isEnglish) "MANA REGEN · LV. $level" else "РЕГЕНЕРАЦИЯ МАНЫ · УР. $level"
-        }
-        val effect = if (capacity) {
-            if (isEnglish) "Maximum mana: ${maxMana().toInt()} → ${(maxMana()+20).toInt()} (+20)." else "Максимум маны: ${maxMana().toInt()} → ${(maxMana()+20).toInt()} (+20)."
-        } else {
-            if (isEnglish) "Regeneration: ${"%.2f".format(manaRegenPerSecond())} → ${"%.2f".format(manaRegenPerSecond()+.25)} mana/sec." else "Восстановление: ${"%.2f".format(manaRegenPerSecond())} → ${"%.2f".format(manaRegenPerSecond()+.25)} маны/с."
-        }
-        body.addView(TextView(this).apply {
-            text = title + " · " + effect
-            textSize = 12f; setTextColor(Color.rgb(174,193,229)); setPadding(0, dp(8), 0, dp(3))
-        })
-        body.addView(makeButton((if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + compactNumber(cost.toDouble()) + (if (isEnglish) " GOLD" else " ЗОЛОТА"), false).apply {
-            isEnabled = true
-            alpha = 1f
-            setOnClickListener {
-                if (coins >= cost) {
-                    coins -= cost.toDouble()
-                    if (capacity) {
-                        manaCapacityLevel++
-                        mana = (mana + 20.0).coerceAtMost(maxMana())
-                    } else manaRegenLevel++
-                    saveGame()
-                    showHero()
-                } else {
-                    Unit
-                }
+        fun currentLevel() = if (capacity) manaCapacityLevel else manaRegenLevel
+        fun currentCost() = (120.0 * 1.65.pow(currentLevel().toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
+        fun description(): String {
+            val level = currentLevel()
+            val title = if (capacity) {
+                if (isEnglish) "MANA CAPACITY · LV. $level" else "ЗАПАС МАНЫ · УР. $level"
+            } else {
+                if (isEnglish) "MANA REGEN · LV. $level" else "РЕГЕНЕРАЦИЯ МАНЫ · УР. $level"
             }
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(3) })
+            val effect = if (capacity) {
+                if (isEnglish) "Maximum mana: ${maxMana().toInt()} → ${(maxMana()+20).toInt()} (+20)." else "Максимум маны: ${maxMana().toInt()} → ${(maxMana()+20).toInt()} (+20)."
+            } else {
+                if (isEnglish) "Regeneration: ${"%.2f".format(manaRegenPerSecond())} → ${"%.2f".format(manaRegenPerSecond()+.25)} mana/sec." else "Восстановление: ${"%.2f".format(manaRegenPerSecond())} → ${"%.2f".format(manaRegenPerSecond()+.25)} маны/с."
+            }
+            return title + " · " + effect
+        }
+        val descriptionView = TextView(this).apply {
+            text = description()
+            textSize = 12f; setTextColor(Color.rgb(174,193,229)); setPadding(0, dp(8), 0, dp(3))
+        }
+        body.addView(descriptionView)
+        val upgradeButton = makeButton("", false).apply { isEnabled = true; alpha = 1f }
+        fun updateButton() {
+            upgradeButton.text = (if (isEnglish) "UPGRADE · " else "УЛУЧШИТЬ · ") + compactNumber(currentCost().toDouble()) + (if (isEnglish) " GOLD" else " ЗОЛОТА")
+        }
+        updateButton()
+        upgradeButton.setOnClickListener {
+            val cost = currentCost()
+            if (coins >= cost) {
+                coins -= cost.toDouble()
+                if (capacity) {
+                    manaCapacityLevel++
+                    mana = (mana + 20.0).coerceAtMost(maxMana())
+                } else manaRegenLevel++
+                saveGame()
+                descriptionView.text = description()
+                updateButton()
+                heroPageManaTextView?.text = (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt()
+                heroPageManaBar?.max = maxMana().toInt().coerceAtLeast(1)
+                heroPageManaBar?.progress = mana.toInt()
+                refreshUi()
+            }
+        }
+        body.addView(upgradeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(3) })
     }
 
     private fun saveBossProgress() {
