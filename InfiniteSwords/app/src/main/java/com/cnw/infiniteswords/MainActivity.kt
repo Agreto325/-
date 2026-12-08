@@ -1,6 +1,7 @@
 package com.cnw.infiniteswords
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -40,6 +41,8 @@ class MainActivity : Activity() {
     private var activeAdReward: String? = null
     private var isRewardedAdLoading = false
     private var rewardGrantedForCurrentAd = false
+    private var adPromptElapsedMs = 0L
+    private var adPromptDialog: AlertDialog? = null
     private val rewardedAdUnitId = "R-M-20619783-1"
     private var reincarnationPoints = 0
     private var reincarnationMultiplier = 1.0
@@ -123,6 +126,13 @@ class MainActivity : Activity() {
             val now = System.currentTimeMillis()
             val elapsed = ((now - lastTick).coerceAtLeast(0L) / 1000.0).coerceAtMost(60.0)
             lastTick = now
+            if (!isRewardedAdShowing && adPromptDialog?.isShowing != true) {
+                adPromptElapsedMs += (elapsed * 1000.0).toLong()
+                if (adPromptElapsedMs >= 8L * 60L * 1000L) {
+                    adPromptElapsedMs = 0L
+                    showAdPromptDialog()
+                }
+            }
             coins += passiveIncome() * elapsed
             heroHp = (heroHp + (heroHpRegenPerSecond() * elapsed).toInt()).coerceAtMost(heroMaxHp())
             mana = (mana + manaRegenPerSecond() * elapsed).coerceAtMost(maxMana())
@@ -435,49 +445,35 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        val body = page(if (isEnglish) "LANGUAGE & REWARDS" else "ЯЗЫК И БОНУСЫ", if (isEnglish) "Choose interface language and optional ad rewards." else "Выбери язык интерфейса и дополнительные бонусы за рекламу.")
+        val body = page(if (isEnglish) "LANGUAGE" else "ЯЗЫК", if (isEnglish) "Choose the interface language." else "Выбери язык интерфейса.")
         val options = arrayOf("ru" to "РУССКИЙ", "en" to "ENGLISH", "es" to "ESPAÑOL", "de" to "DEUTSCH")
         options.forEach { option ->
             body.addView(makeButton((if (languageCode == option.first) "✓ " else "") + option.second, languageCode == option.first).apply { setOnClickListener { setLanguage(option.first) } }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5) })
         }
-        body.addView(TextView(this).apply { text = if (isEnglish) "INFINITE SWORDS 3D keeps its English title in every language." else "Название INFINITE SWORDS 3D не переводится."; textSize = 11f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER; setPadding(0,dp(12),0,dp(5)) })
         body.addView(TextView(this).apply {
-            text = if (isEnglish) "OPTIONAL REWARDED ADS" else "ДОБРОВОЛЬНАЯ РЕКЛАМА ЗА НАГРАДУ"
-            textSize = 14f; setTextColor(Color.rgb(118,207,255)); typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; setPadding(0,dp(18),0,dp(5))
-        })
-        body.addView(TextView(this).apply {
-            text = if (isEnglish) "Watch an ad only if you want to. Rewards are granted only after Yandex confirms the completed ad." else "Смотри рекламу только по желанию. Награда начисляется только после подтверждения Яндексом полного просмотра."
-            textSize = 11f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER
-            setPadding(dp(6),dp(3),dp(6),dp(8))
-        })
-        body.addView(makeButton(if (isEnglish) "WATCH · +50 RP" else "СМОТРЕТЬ · +50 ОР", true).apply {
-            setOnClickListener { requestAdReward("op") }
-        }, LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin = dp(4) })
-        body.addView(makeButton(if (isEnglish) "WATCH · 2× INCOME FOR 5 MIN" else "СМОТРЕТЬ · 2× ДОХОДА НА 5 МИН", false).apply {
-            setOnClickListener { requestAdReward("income") }
-        }, LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin = dp(5) })
-        body.addView(makeButton(if (isEnglish) "WATCH · +50% NEXT BOSS REWARD" else "СМОТРЕТЬ · +50% К НАГРАДЕ БОССА", false).apply {
-            setOnClickListener { requestAdReward("boss") }
-        }, LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin = dp(5) })
-        val boostStatus = when {
-            adIncomeBoostUntil > System.currentTimeMillis() -> {
-                val remaining = ((adIncomeBoostUntil - System.currentTimeMillis()) / 60000L).coerceAtLeast(1L)
-                if (isEnglish) "Income boost active: 2× · about $remaining min left." else "Ускорение дохода активно: 2× · осталось около $remaining мин."
-            }
-            else -> if (isEnglish) "Income boost: inactive." else "Ускорение дохода: не активно."
-        }
-        val bossStatus = if (adBossRewardBoostPending) {
-            if (isEnglish) "Boss bonus is ready for the next victory." else "Бонус босса ожидает следующей победы."
-        } else {
-            if (isEnglish) "No pending boss bonus." else "Бонус босса не активирован."
-        }
-        body.addView(TextView(this).apply {
-            text = "$boostStatus\n$bossStatus\n" + (if (isEnglish) "Rewards are credited after the ad network confirms a completed view." else "Награды начисляются после подтверждения полного просмотра рекламной сетью.")
-            textSize = 11f; setTextColor(Color.rgb(145,164,203)); gravity = Gravity.CENTER
-            setPadding(dp(6),dp(10),dp(6),dp(10))
+            text = if (isEnglish) "INFINITE SWORDS 3D keeps its English title in every language." else "Название INFINITE SWORDS 3D не переводится."
+            textSize = 11f; setTextColor(Color.rgb(174,193,229)); gravity = Gravity.CENTER; setPadding(0,dp(12),0,dp(5))
         })
         showPage(body,0)
+    }
+
+    private fun showAdPromptDialog() {
+        if (isActivityDestroyed || isFinishing || isRewardedAdShowing || adPromptDialog?.isShowing == true) return
+        adPromptDialog = AlertDialog.Builder(this)
+            .setTitle(if (isEnglish) "A small reward" else "Небольшая награда")
+            .setMessage(if (isEnglish) "Watch a short ad and receive +50 reincarnation points (OP)." else "Посмотри рекламу и получи +50 очков реинкарнации (OP).")
+            .setPositiveButton(if (isEnglish) "WATCH AD" else "ПОСМОТРЕТЬ РЕКЛАМУ") { _, _ ->
+                requestAdReward("op")
+            }
+            .setNegativeButton(if (isEnglish) "CLOSE" else "ЗАКРЫТЬ") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .setOnCancelListener { adPromptDialog = null }
+            .create()
+            .also { dialog ->
+                dialog.setOnDismissListener { adPromptDialog = null }
+                dialog.show()
+            }
     }
 
 
