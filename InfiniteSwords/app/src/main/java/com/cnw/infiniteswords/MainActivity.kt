@@ -1894,6 +1894,7 @@ class MainActivity : Activity() {
         isActivityDestroyed = true
         rewardedAd?.setAdEventListener(null)
         rewardedAd = null
+        rewardedAdLoader?.cancelLoading()
         rewardedAdLoader = null
         handler.removeCallbacks(tick)
         bossView?.pauseAnimation()
