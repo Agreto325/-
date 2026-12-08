@@ -635,6 +635,8 @@ class MainActivity : Activity() {
     private fun refreshUi() {
         if (!::goldStat.isInitialized) return
         goldStat.text = (if (isEnglish) "◆ GOLD  " else "◆ ЗОЛОТО  ") + compactNumber(coins)
+        val incomePerSecond = passiveIncome()
+        incomeStat.text = if (isEnglish) "◆ +${compactNumber(incomePerSecond)}/sec" else "◆ +${compactNumber(incomePerSecond)}/сек"
         resourceStat.text = (if (isEnglish) "SWORDS " else "МЕЧИ ") + swordCount() + "/25"
         progressStat.text = "×" + "%.2f".format(reincarnationMultiplier) + "   " + (if (isEnglish) "RP " else "ОР ") + compactNumber(reincarnationPoints.toDouble())
         heroStats.text = if (isEnglish) "HERO · LV. $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УР. $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
