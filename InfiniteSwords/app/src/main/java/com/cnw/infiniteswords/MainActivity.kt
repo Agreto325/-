@@ -7,8 +7,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Color
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -124,24 +122,10 @@ class MainActivity : Activity() {
     private lateinit var forgeScreen: View
     private val handler = Handler(Looper.getMainLooper())
     private var soundEnabled = true
-    private var toneGenerator: ToneGenerator? = null
 
     private fun playSound(kind: String) {
         if (!soundEnabled || isActivityDestroyed) return
-        try {
-            val generator = toneGenerator ?: ToneGenerator(AudioManager.STREAM_MUSIC, 65).also { toneGenerator = it }
-            when (kind) {
-                "merge" -> { generator.startTone(ToneGenerator.TONE_PROP_ACK, 110) }
-                "move" -> { generator.startTone(ToneGenerator.TONE_PROP_BEEP, 55) }
-                "buy" -> { generator.startTone(ToneGenerator.TONE_PROP_PROMPT, 90) }
-                "hit" -> { generator.startTone(ToneGenerator.TONE_PROP_NACK, 75) }
-                "critical" -> { generator.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 140) }
-                "victory" -> {
-                    generator.startTone(ToneGenerator.TONE_PROP_ACK, 120)
-                    handler.postDelayed({ if (!isActivityDestroyed && soundEnabled) generator.startTone(ToneGenerator.TONE_PROP_ACK, 180) }, 150)
-                }
-            }
-        } catch (_: RuntimeException) { }
+        GameAudio.play(kind)
     }
     private val tick = object : Runnable {
         override fun run() {
@@ -1996,8 +1980,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(tick)
         bossView?.pauseAnimation()
         arsenalPreviewView?.onPause()
-        toneGenerator?.release()
-        toneGenerator = null
+        GameAudio.release()
         super.onDestroy()
     }
 }
