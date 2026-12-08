@@ -27,3 +27,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+dependencies {
+    implementation("com.yandex.android:mobileads:8.7.1")
+}
