@@ -611,8 +611,8 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         if (!::goldStat.isInitialized) return
-        goldStat.text = (if (isEnglish) "◆ GOLD  " else "◆ ЗОЛОТО  ") + compactNumber(coins) +\n            "\\n" + (if (isEnglish) "◆ OP  " else "◆ OP  ") + compactNumber(opBalance.toDouble())
-        incomeStat.text = (if (isEnglish) "INCOME / SEC\n+" else "ДОХОД / С\n+") + compactNumber(passiveIncome())
+        goldStat.text = (if (isEnglish) "◆ GOLD  " else "◆ ЗОЛОТО  ") + compactNumber(coins) + "\n" +
+            (if (isEnglish) "◆ OP  " else "◆ OP  ") + compactNumber(opBalance.toDouble())
         resourceStat.text = (if (isEnglish) "SWORDS " else "МЕЧИ ") + swordCount() + "/25"
         progressStat.text = "×" + "%.2f".format(reincarnationMultiplier) + "   " + (if (isEnglish) "RP " else "ОР ") + compactNumber(reincarnationPoints.toDouble())
         heroStats.text = if (isEnglish) "HERO · LV. $heroLevel · ${heroHp}/${heroMaxHp()} HP" else "ГЕРОЙ · УР. $heroLevel · ${heroHp}/${heroMaxHp()} ОЗ"
@@ -1492,7 +1492,11 @@ class MainActivity : Activity() {
         }
         if (bossHpLeft == 0) {
             val adBossMultiplier = if (adBossRewardBoostPending) 1.5 else 1.0
-            coins += (boss.reward * reincarnationMultiplier * adBossMultiplier).coerceAtMost(1_000_000_000.0)
+            val bossGoldReward = (boss.reward * reincarnationMultiplier * adBossMultiplier).coerceAtMost(1_000_000_000.0)
+            coins += bossGoldReward
+            if (adBossMultiplier > 1.0) {
+                Toast.makeText(this, (if (isEnglish) "Boss ad bonus applied: +" else "Бонус рекламы босса применён: +") + compactNumber(bossGoldReward), Toast.LENGTH_LONG).show()
+            }
             adBossRewardBoostPending = false
             awardBossExperience(bossWins)
             rollArtifactDrop()
