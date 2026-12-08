@@ -514,11 +514,12 @@ class MainActivity : Activity() {
         }
     }
     private fun swordCount(): Int = board.count { it > 0 }
+    // Mastery belongs only to its exact sword tier; it never cascades to higher tiers.
     private fun masteryRanks(tier: Int): Int =
-        (1..tier.coerceIn(1, maxSwordTier)).sumOf { swordEnhancements[it] }
+        swordEnhancements[tier.coerceIn(1, maxSwordTier)]
 
     private fun passiveIncome(): Double {
-        // 2.25x tier growth guarantees a merge beats two parent swords; mastery carries forward.
+        // 2.25x tier growth guarantees a merge beats two parent swords; mastery stays tier-specific.
         val base = board.filter { it > 0 }.sumOf { tier ->
             .2 * 2.25.pow((tier - 1).coerceAtMost(999).toDouble()) *
                 (1.0 + masteryRanks(tier) * .08)
@@ -527,7 +528,7 @@ class MainActivity : Activity() {
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier * adMultiplier
     }
     private fun totalDamage(): Int {
-        // A merge must never reduce damage: each tier is worth exactly two swords of the previous tier.
+        // A merge must never reduce base damage: each tier is worth exactly two swords of the previous tier. Mastery is tier-specific.
         val base = board.filter { it > 0 }.sumOf { tier ->
             2.0.pow((tier.coerceAtMost(maxSwordTier) - 1).coerceAtLeast(0)) *
                 (1.0 + masteryRanks(tier) * .12)
