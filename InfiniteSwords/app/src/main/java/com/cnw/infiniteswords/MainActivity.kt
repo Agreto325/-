@@ -958,104 +958,150 @@ class MainActivity : Activity() {
     private fun showShop() {
         val cap = shopMaxLevel()
         val body = page("МАГАЗИН МЕЧЕЙ", "")
-        if (cap < 1) body.addView(TextView(this).apply { text = "Достигни 3-го уровня меча, чтобы открыть магазин."; textSize = 13f; setTextColor(Color.WHITE) })
+        val goldLabel = TextView(this).apply {
+            text = (if (isEnglish) "AVAILABLE GOLD  " else "ДОСТУПНО ЗОЛОТА  ") + compactNumber(coins)
+            textSize = 12f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, dp(8))
+        }
+        body.addView(goldLabel, LinearLayout.LayoutParams(-1, dp(30)))
+        if (cap < 1) body.addView(TextView(this).apply {
+            text = "Достигни 3-го уровня меча, чтобы открыть магазин."
+            textSize = 13f; setTextColor(Color.WHITE)
+        })
         val grid = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
         if (cap > 0) for (level in 1..cap) {
             val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(5),dp(5),dp(5),dp(5))
-                background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(12).toFloat(); setStroke(dp(1),Color.rgb(38,58,91)) }
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5),dp(5),dp(5),dp(5))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(17,27,54))
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1),Color.rgb(38,58,91))
+                }
             }
-            card.addView(TextView(this).apply { text = (if (isEnglish) "TIER " else "УР. ") + level; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
-            card.addView(TextView(this).apply { text = compactNumber(swordCost(level).toDouble()) + (if (isEnglish) " GOLD" else " ЗОЛ."); textSize = 10f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
-            card.setOnClickListener { buySword(level); showShop() }
-            grid.addView(card,GridLayout.LayoutParams().apply { width = 0; height = dp(62); columnSpec = GridLayout.spec((level-1)%2,1f); rowSpec = GridLayout.spec((level-1)/2); setMargins(dp(3),dp(3),dp(3),dp(3)) })
+            card.addView(TextView(this).apply {
+                text = (if (isEnglish) "TIER " else "УР. ") + level
+                textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+            })
+            val price = TextView(this).apply {
+                text = compactNumber(swordCost(level).toDouble()) + (if (isEnglish) " GOLD" else " ЗОЛ.")
+                textSize = 10f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER
+            }
+            card.addView(price)
+            card.setOnClickListener {
+                if (buySword(level)) {
+                    // Update only this card and the gold counter; keep scroll and page state intact.
+                    price.text = compactNumber(swordCost(level).toDouble()) + (if (isEnglish) " GOLD" else " ЗОЛ.")
+                    goldLabel.text = (if (isEnglish) "AVAILABLE GOLD  " else "ДОСТУПНО ЗОЛОТА  ") + compactNumber(coins)
+                    card.animate().alpha(.88f).setDuration(75).withEndAction {
+                        card.animate().alpha(1f).setDuration(110).start()
+                    }.start()
+                } else {
+                    Toast.makeText(this, if (isEnglish) "Not enough gold or no free cell." else "Недостаточно золота или нет свободной клетки.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            grid.addView(card,GridLayout.LayoutParams().apply {
+                width=0; height=dp(62); columnSpec=GridLayout.spec((level-1)%2,1f)
+                rowSpec=GridLayout.spec((level-1)/2); setMargins(dp(3),dp(3),dp(3),dp(3))
+            })
         }
         body.addView(grid,LinearLayout.LayoutParams(-1,-2))
-        body.addView(makeButton("УЛУЧШЕНИЯ ИГРОВЫХ СИСТЕМ",false).apply { setOnClickListener { showUpgrades() } },LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin = dp(8) })
+        body.addView(makeButton("УЛУЧШЕНИЯ ИГРОВЫХ СИСТЕМ",false).apply {
+            setOnClickListener { showUpgrades() }
+        },LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin=dp(8) })
         showPage(body,1)
     }
 
-    private fun buySword(level: Int) {
-        if (level > shopMaxLevel() || board.none { it == 0 }) {
-            Unit
-            return
-        }
+    private fun buySword(level: Int): Boolean {
+        if (level > shopMaxLevel() || board.none { it == 0 }) return false
         val cost = swordCost(level)
-        if (coins < cost.toDouble()) {
-            Unit
-            return
-        }
+        if (coins < cost.toDouble()) return false
         coins -= cost.toDouble()
-        shopPurchaseCounts[level.coerceIn(1, shopPurchaseCounts.lastIndex)] =
-            (shopPurchaseCounts[level.coerceIn(1, shopPurchaseCounts.lastIndex)] + 1).coerceAtMost(1_000_000)
+        val safeLevel = level.coerceIn(1, shopPurchaseCounts.lastIndex)
+        shopPurchaseCounts[safeLevel] = (shopPurchaseCounts[safeLevel] + 1).coerceAtMost(1_000_000)
         playSound("buy")
         val empty = board.indices.filter { board[it] == 0 }
         board[empty.random()] = level
-        refreshUi(); saveGame()
+        refreshUi()
+        saveGame()
+        return true
     }
 
 
     private fun upgradeDescription(index: Int): String {
-        return when (index) {
+        val description = when (index) {
             0 -> {
                 val current = spawnIntervalMs() / 1000.0
                 val next = (30000.0 * .88.pow(speedLevel + 1)).coerceAtLeast(9000.0) / 1000.0
                 if (current <= 9.0) "Скорость уже достигла предела: меч появляется каждые 9 секунд."
-                else "Интервал появления: ${"%.1f".format(current)} с → ${"%.1f".format(next)} с (−${"%.1f".format(current-next)} с; −${"%.1f".format((current-next)/current*100)}%)."
+                else "Интервал появления: " + "%.1f".format(current) + " с → " + "%.1f".format(next) +
+                    " с (−" + "%.1f".format(current-next) + " с; −" + "%.1f".format((current-next)/current*100) + "%)."
             }
-            1 -> "Множитель урона мечей: ×${"%.2f".format(1.0 + damageLevel * .18)} → ×${"%.2f".format(1.0 + (damageLevel + 1) * .18)}. Каждый уровень добавляет 18% к базовому урону."
-            2 -> "Множитель пассивного дохода: ×${"%.2f".format(1.0 + incomeLevel * .15)} → ×${"%.2f".format(1.0 + (incomeLevel + 1) * .15)}. Каждый уровень добавляет 15% к базовому доходу."
-            3 -> "Максимальное здоровье: ${heroMaxHp()} → ${heroMaxHp() + 25} ОЗ. Регенерация: +3 ОЗ/с за уровень."
-            else -> "Сила героя: +${heroPowerLevel}% → +${heroPowerLevel + 1}% к урону мечей."
+            1 -> "Множитель урона мечей: ×" + "%.2f".format(1.0 + damageLevel * .18) + " → ×" +
+                "%.2f".format(1.0 + (damageLevel + 1) * .18) + ". Каждый уровень добавляет 18% к базовому урону."
+            2 -> "Множитель пассивного дохода: ×" + "%.2f".format(1.0 + incomeLevel * .15) + " → ×" +
+                "%.2f".format(1.0 + (incomeLevel + 1) * .15) + ". Каждый уровень добавляет 15% к базовому доходу."
+            3 -> "Максимальное здоровье: " + heroMaxHp() + " → " + (heroMaxHp() + 25) +
+                " ОЗ. Регенерация: +3 ОЗ/с за уровень."
+            else -> "Сила героя: +" + heroPowerLevel + "% → +" + (heroPowerLevel + 1) + "% к урону мечей."
         }
+        return translateText(description)
     }
 
     private fun showUpgrades() {
         val body = page("УЛУЧШЕНИЯ", "")
-        val levels = intArrayOf(speedLevel, damageLevel, incomeLevel)
         val names = arrayOf("СКОРОСТЬ ПОЯВЛЕНИЯ", "УРОН МЕЧЕЙ", "ПАССИВНЫЙ ДОХОД")
         val shortInfo = arrayOf("Чаще появляются новые мечи", "Увеличивает урон всего оружия", "Больше золота каждую секунду")
         for (index in names.indices) {
-            val cost = upgradeCost(levels[index], index + 1)
-            val capped = index == 0 && spawnIntervalMs() <= 9000L
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(11), dp(7), dp(8), dp(7))
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(17, 27, 54))
-                    cornerRadius = dp(13).toFloat()
-                    setStroke(dp(1), Color.rgb(38, 58, 91))
+                    setColor(Color.rgb(17,27,54)); cornerRadius = dp(13).toFloat()
+                    setStroke(dp(1),Color.rgb(38,58,91))
                 }
             }
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            details.addView(TextView(this).apply {
-                text = names[index]
-                textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            })
-            details.addView(TextView(this).apply {
-                text = "УР. ${levels[index]}  ·  ${shortInfo[index]}"
-                textSize = 10f; setTextColor(Color.rgb(158, 181, 220))
-                maxLines = 2
-            })
-            details.addView(TextView(this).apply {
-                text = upgradeDescription(index)
-                textSize = 9f; setTextColor(Color.rgb(118, 207, 255))
-                maxLines = 2
-            })
-            card.addView(details, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
-            val button = makeButton(if (capped) "MAX" else compactNumber(cost.toDouble()) + " ЗОЛ.", index == 1).apply {
-                textSize = 10f
-                isEnabled = !capped
-                alpha = if (capped) .45f else 1f
-                setOnClickListener { buyUpgrade(index); showUpgrades() }
+            val nameView = TextView(this).apply {
+                text = translateText(names[index]); textSize = 12f
+                setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             }
-            card.addView(button, LinearLayout.LayoutParams(dp(104), dp(43)))
-            body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(5)
-            })
+            val levelView = TextView(this).apply {
+                textSize = 10f; setTextColor(Color.rgb(158,181,220)); maxLines = 2
+            }
+            val descriptionView = TextView(this).apply {
+                textSize = 9f; setTextColor(Color.rgb(118,207,255)); maxLines = 2
+            }
+            details.addView(nameView); details.addView(levelView); details.addView(descriptionView)
+            card.addView(details,LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd=dp(7) })
+            val button = makeButton("",index == 1).apply { textSize=10f }
+            fun updateCard() {
+                val level = when(index) { 0 -> speedLevel; 1 -> damageLevel; else -> incomeLevel }
+                val capped = index == 0 && spawnIntervalMs() <= 9000L
+                val cost = upgradeCost(level,index+1)
+                levelView.text = translateText("УР. " + level + "  ·  " + shortInfo[index])
+                descriptionView.text = upgradeDescription(index)
+                button.text = if(capped) "MAX" else compactNumber(cost.toDouble()) + (if(isEnglish) " GOLD" else " ЗОЛ.")
+                button.isEnabled = !capped
+                button.alpha = if(capped) .45f else 1f
+            }
+            updateCard()
+            button.setOnClickListener {
+                if (buyUpgrade(index)) {
+                    updateCard()
+                    refreshUi()
+                    saveGame()
+                } else {
+                    Toast.makeText(this, if(isEnglish) "Not enough gold." else "Недостаточно золота.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            card.addView(button,LinearLayout.LayoutParams(dp(104),dp(43)))
+            body.addView(card,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
         }
-        showPage(body, 1)
+        showPage(body,1)
     }
 
 
@@ -1252,21 +1298,16 @@ class MainActivity : Activity() {
             .coerceAtMost(9_000_000_000_000_000.0).roundToLong()
     }
 
-    private fun buyUpgrade(kind: Int) {
+    private fun buyUpgrade(kind: Int): Boolean {
         val level = when (kind) { 0 -> speedLevel; 1 -> damageLevel; 2 -> incomeLevel; 3 -> heroVitalityLevel; else -> heroPowerLevel }
-        if (kind == 0 && spawnIntervalMs() <= 9000L) {
-            Unit
-            return
-        }
+        if (kind == 0 && spawnIntervalMs() <= 9000L) return false
         val cost = upgradeCost(level, kind + 1)
-        if (coins < cost.toDouble()) {
-            Unit
-            return
-        }
+        if (coins < cost.toDouble()) return false
         coins -= cost.toDouble()
         when (kind) { 0 -> speedLevel++; 1 -> damageLevel++; 2 -> incomeLevel++; 3 -> { heroVitalityLevel++; heroHp += 25 }; else -> heroPowerLevel++ }
-        refreshUi(); saveGame()
-        Unit
+        refreshUi()
+        saveGame()
+        return true
     }
 
 
