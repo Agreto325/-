@@ -53,7 +53,9 @@ class MainActivity : Activity() {
     private var damageLevel = 0
     private var speedLevel = 0
     private var bossWins = 0
-    private var bossHpLeft = -1
+    private var bossHpLeft = -1.0
+    private var bossHpMax = -1.0
+    private var bossHpStage = -1
     private var mana = 100.0
     private var manaCapacityLevel = 0
     private var manaRegenLevel = 0
@@ -99,9 +101,14 @@ class MainActivity : Activity() {
     private var heroPageManaTextView: TextView? = null
     private var heroPageManaBar: ProgressBar? = null
     private var bossPageStatusView: TextView? = null
+    private var bossPageNameView: TextView? = null
+    private var bossPageEventView: TextView? = null
+    private var bossPageCombatFeedbackView: TextView? = null
     private var bossPageHpBar: ProgressBar? = null
     private var bossPageHpTextView: TextView? = null
+    private var bossPageQuickButton: Button? = null
     private var bossPageStrikeButton: Button? = null
+    private var bossVisualEncounter = -1
     private var bossPageShieldButton: Button? = null
     private var bossPageHealButton: Button? = null
     private var spawnElapsed = 0L
@@ -157,19 +164,30 @@ class MainActivity : Activity() {
         }
     }
 
-    private data class Boss(val name: String, val hp: Int, val armor: Int, val reward: Int)
-    private data class Artifact(val id: Long, val rarity: String, val kind: String, val value: Int, val type: String = "RING")
-    private val bossNames = listOf("ЖЕЛЕЗНЫЙ ГОЛЕМ", "ПЕПЕЛЬНЫЙ ЗМЕЙ", "ТИТАН ПУСТОТЫ", "ВЕЧНЫЙ ДРАКОН", "ПОЖИРАТЕЛЬ НЕБЕС")
-
-    // Generate stats from the absolute encounter number: scaling never stops after a fixed boss list.
-    private fun bossFor(index: Int): Boss {
-        val stage = index.coerceAtLeast(0)
-        val hp = (120.0 * 2.0.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
-        val safeStage = stage.toDouble()
-        val armor = (3.0 + safeStage * 2.0 + safeStage * safeStage * 0.25).coerceAtMost(1_000_000.0).roundToInt()
-        val reward = (100.0 * 1.9.pow(stage.toDouble())).coerceAtMost(1_000_000_000.0).roundToInt()
-        return Boss(bossNames[stage % bossNames.size], hp, armor, reward)
+    private data class Boss(val design: BossBlueprint) {
+        val name: String get() = design.nameRu
+        val hp: Double get() = design.hp
+        val armor: Double get() = design.armor
+        val reward: Double get() = design.reward
     }
+    private data class Artifact(val id: Long, val rarity: String, val kind: String, val value: Int, val type: String = "RING")
+
+    private fun bossFor(index: Int): Boss =
+        Boss(BossGenerator.generate(index, totalDamageValue()))
+
+    /** Fixes the generated max HP for this encounter and keeps old integer saves. */
+    private fun currentBoss(): Boss {
+        val generated = bossFor(bossWins)
+        if (bossHpStage != bossWins || !bossHpMax.isFinite() || bossHpMax <= 0.0) {
+            val previousHp = bossHpLeft
+            bossHpMax = generated.hp
+            bossHpLeft = if (previousHp > 0.0 && previousHp.isFinite()) min(previousHp, bossHpMax) else bossHpMax
+            bossHpStage = bossWins
+            saveBossProgress()
+        }
+        return Boss(generated.design.copy(hp = bossHpMax))
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -531,15 +549,19 @@ class MainActivity : Activity() {
         val adMultiplier = if (System.currentTimeMillis() < adIncomeBoostUntil) 2.0 else 1.0
         return base * (1.0 + incomeLevel * .15) * reincarnationMultiplier * adMultiplier
     }
-    private fun totalDamage(): Int {
-        // A merge must never reduce base damage: each tier is worth exactly two swords of the previous tier. Mastery is tier-specific.
+    private fun totalDamageValue(): Double {
         val base = board.filter { it > 0 }.sumOf { tier ->
             2.0.pow((tier.coerceAtMost(maxSwordTier) - 1).coerceAtLeast(0)) *
                 (1.0 + masteryRanks(tier) * .12)
         }
         val runDamage = base * (1.0 + damageLevel * .18) * reincarnationMultiplier
-        return (runDamage * (1.0 + heroPowerLevel * 0.01)).roundToInt().coerceAtLeast(1) + (heroLevel - 1) * 2
+        val value = runDamage * (1.0 + heroPowerLevel * .01) + (heroLevel - 1) * 2.0
+        return if (value.isFinite()) value.coerceIn(1.0, 1.0e280) else 1.0e280
     }
+
+    private fun totalDamage(): Int =
+        totalDamageValue().coerceAtMost(Int.MAX_VALUE.toDouble()).roundToInt().coerceAtLeast(1)
+
     private fun spawnIntervalMs(): Long = (30000L * .88.pow(speedLevel)).toLong().coerceAtLeast(9000L)
     private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceIn(0, maxSwordTier)
     // Higher tiers cost more per unit of income, so merging remains worthwhile.
@@ -659,36 +681,62 @@ class MainActivity : Activity() {
         heroPageManaBar?.progress = mana.toInt()
     }
 
+    private fun bossHealthProgress(current: Double, maximum: Double): Int {
+        if (!maximum.isFinite() || maximum <= 0.0) return 0
+        return ((current.coerceAtLeast(0.0) / maximum).coerceIn(0.0, 1.0) * 1000.0).roundToInt()
+    }
+
     private fun refreshBossPageUi() {
         if (activeTab != 4) return
-        val boss = bossFor(bossWins)
-        bossPageHpBar?.max = boss.hp
-        bossPageHpBar?.progress = bossHpLeft.coerceIn(0, boss.hp)
-        val bossRewardMultiplier = if (adBossRewardBoostPending) 1.5 else 1.0
-        bossPageHpTextView?.text = compactNumber(bossHpLeft.toDouble()) + " / " + compactNumber(boss.hp.toDouble()) +
+        val boss = currentBoss()
+        if (bossVisualEncounter != bossWins) {
+            bossVisualEncounter = bossWins
+            bossView?.setBoss(boss.design.seed, boss.design.archetype, boss.design.biome)
+            bossPageNameView?.text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") +
+                (bossWins + 1) + " · " + (if (isEnglish) boss.design.nameEn else boss.design.nameRu)
+            val dungeon = if (isEnglish) boss.design.dungeonEn else boss.design.dungeonRu
+            val eventName = if (isEnglish) boss.design.eventEn else boss.design.eventRu
+            val eventDescription = if (isEnglish) boss.design.eventDescriptionEn else boss.design.eventDescriptionRu
+            bossPageEventView?.text = dungeon + "  ·  " + eventName + "\n" + eventDescription
+            bossPageCombatFeedbackView?.text = ""
+        }
+
+        val rewardMultiplier = if (adBossRewardBoostPending) 1.5 else 1.0
+        bossPageHpBar?.let {
+            it.max = 1000
+            it.progress = bossHealthProgress(bossHpLeft, boss.hp)
+        }
+        bossPageHpTextView?.text = compactNumber(bossHpLeft) + " / " + compactNumber(boss.hp) +
             (if (isEnglish) " HP" else " ОЗ") + " · " +
-            (if (isEnglish) "ARMOR " else "БРОНЯ ") + compactNumber(boss.armor.toDouble()) + " · " +
-            (if (isEnglish) "REWARD " else "НАГРАДА ") + compactNumber((boss.reward * reincarnationMultiplier * bossRewardMultiplier).coerceAtMost(1_000_000_000.0)) +
+            (if (isEnglish) "ARMOR " else "БРОНЯ ") + compactNumber(boss.armor) + " · " +
+            (if (isEnglish) "REWARD " else "НАГРАДА ") +
+            compactNumber(boss.reward * boss.design.rewardMultiplier * reincarnationMultiplier * rewardMultiplier) +
             (if (adBossRewardBoostPending) " (+50%)" else "")
         bossPageStatusView?.text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
             " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
             "\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
-            " · " + (if (isEnglish) "STRIKE " else "УРОН ") + (totalDamage() - boss.armor).coerceAtLeast(1) +
-            " · " + (if (isEnglish) "SKILLS " else "НАВЫКИ ") + heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
+            " · " + (if (isEnglish) "STRIKE " else "УРОН ") +
+            compactNumber((totalDamageValue() - boss.armor).coerceAtLeast(1.0)) +
+            " · " + (if (isEnglish) "SKILLS " else "НАВЫКИ ") +
+            heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
+        bossPageQuickButton?.let {
+            it.isEnabled = bossHpLeft > 0.0
+            it.alpha = if (it.isEnabled) 1f else .42f
+        }
         bossPageStrikeButton?.let {
-            it.isEnabled = heroSkillStrike > 0 && strikeCooldown == 0 && mana >= strikeManaCost()
+            it.isEnabled = bossHpLeft > 0.0 && heroSkillStrike > 0 && strikeCooldown == 0 && mana >= strikeManaCost()
             it.alpha = if (it.isEnabled) 1f else .42f
             it.text = (if (isEnglish) "✦ ARCANE STRIKE · 25 MANA" else "✦ ТАЙНЫЙ УДАР · 25 МАНЫ") +
                 if (strikeCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + strikeCooldown else ""
         }
         bossPageShieldButton?.let {
-            it.isEnabled = heroSkillShield > 0 && shieldCooldown == 0 && mana >= shieldManaCost()
+            it.isEnabled = bossHpLeft > 0.0 && heroSkillShield > 0 && shieldCooldown == 0 && mana >= shieldManaCost()
             it.alpha = if (it.isEnabled) 1f else .42f
             it.text = (if (isEnglish) "◈ GUARDIAN AEGIS · 20 MANA" else "◈ ЭГИДА ХРАНИТЕЛЯ · 20 МАНЫ") +
                 if (shieldCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + shieldCooldown else ""
         }
         bossPageHealButton?.let {
-            it.isEnabled = heroSkillHeal > 0 && healCooldown == 0 && mana >= healManaCost()
+            it.isEnabled = bossHpLeft > 0.0 && heroSkillHeal > 0 && healCooldown == 0 && mana >= healManaCost()
             it.alpha = if (it.isEnabled) 1f else .42f
             it.text = (if (isEnglish) "♥ VITAL SURGE · 30 MANA" else "♥ ВСПЛЕСК ЖИЗНИ · 30 МАНЫ") +
                 if (healCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + healCooldown else ""
@@ -1140,7 +1188,9 @@ class MainActivity : Activity() {
         damageLevel = 0
         speedLevel = 0
         bossWins = 0
-        bossHpLeft = -1
+        bossHpLeft = -1.0
+        bossHpMax = -1.0
+        bossHpStage = -1
         manaCapacityLevel = 0
         manaRegenLevel = 0
         mana = 100.0
@@ -1397,184 +1447,227 @@ class MainActivity : Activity() {
 
     private fun showBoss() {
         clearPageViewReferences()
-        val boss = bossFor(bossWins)
-        val reward = compactNumber((boss.reward * reincarnationMultiplier).coerceAtMost(1_000_000_000.0))
-        if (bossHpLeft < 0 || bossHpLeft > boss.hp) { bossHpLeft = boss.hp; saveBossProgress() }
+        val boss = currentBoss()
         val body = page("АРЕНА БОССОВ", "")
         val bossArt = BossView(this).apply {
-            setBoss(bossWins)
-            bossAnimAbilityNext?.let { playAbility(it) }
-            if (bossAnimCriticalNext) playCritical() else if (bossAnimHitNext) playHit()
-            if (bossAnimAttackNext) playAttack()
+            setBoss(boss.design.seed, boss.design.archetype, boss.design.biome)
         }
         bossView = bossArt
-        bossAnimHitNext = false
-        bossAnimCriticalNext = false
-        bossAnimAbilityNext = null
-        bossAnimAttackNext = false
-        body.addView(bossArt, LinearLayout.LayoutParams(-1, dp((resources.configuration.screenHeightDp * 0.31f).toInt().coerceIn(180, 260))))
-        body.addView(TextView(this).apply {
-            val displayName = if (isEnglish) arrayOf("IRON GOLEM", "ASHEN WYRM", "VOID TITAN", "ETERNAL DRAGON", "CELESTIAL DEVOURER")[bossWins % 5] else boss.name
-            text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " + displayName
+        bossVisualEncounter = bossWins
+        body.addView(bossArt, LinearLayout.LayoutParams(
+            -1, dp((resources.configuration.screenHeightDp * 0.34f).toInt().coerceIn(190, 280))
+        ))
+
+        val bossName = TextView(this).apply {
+            text = (if (isEnglish) "ENCOUNTER " else "БОЙ ") + (bossWins + 1) + " · " +
+                (if (isEnglish) boss.design.nameEn else boss.design.nameRu)
             textSize = 16f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(10), 0, dp(5))
-        })
+            typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(7), 0, dp(4))
+        }
+        bossPageNameView = bossName
+        body.addView(bossName)
+
+        val dungeonName = if (isEnglish) boss.design.dungeonEn else boss.design.dungeonRu
+        val eventName = if (isEnglish) boss.design.eventEn else boss.design.eventRu
+        val eventDescription = if (isEnglish) boss.design.eventDescriptionEn else boss.design.eventDescriptionRu
+        val eventView = TextView(this).apply {
+            text = dungeonName + "  ·  " + eventName + "\n" + eventDescription
+            textSize = 10f; setTextColor(Color.rgb(160, 190, 232)); gravity = Gravity.CENTER
+            setLineSpacing(dp(2).toFloat(), 1f); setPadding(dp(6), dp(3), dp(6), dp(7))
+        }
+        bossPageEventView = eventView
+        body.addView(eventView)
+
         val hpBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = boss.hp; progress = bossHpLeft
+            max = 1000; progress = bossHealthProgress(bossHpLeft, boss.hp)
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 91, 112))
         }
         bossPageHpBar = hpBar
-        val bossHpText = TextView(this).apply {
-            text = compactNumber(bossHpLeft.toDouble()) + " / " + compactNumber(boss.hp.toDouble()) + (if (isEnglish) " HP" else " ОЗ") +
-                " · " + (if (isEnglish) "ARMOR " else "БРОНЯ ") + compactNumber(boss.armor.toDouble()) +
-                " · " + (if (isEnglish) "REWARD " else "НАГРАДА ") + reward
-            textSize = 12f; setTextColor(Color.rgb(220,225,242)); gravity = Gravity.CENTER
+        val hpText = TextView(this).apply {
+            textSize = 11f; setTextColor(Color.rgb(220,225,242)); gravity = Gravity.CENTER
             setPadding(0, dp(4), 0, dp(6))
         }
-        bossPageHpTextView = bossHpText
-        body.addView(bossHpText)
+        bossPageHpTextView = hpText
+        body.addView(hpText)
         body.addView(hpBar, LinearLayout.LayoutParams(-1, dp(12)))
-        val bossStatus = TextView(this).apply {
-            text = (if (isEnglish) "HERO " else "ГЕРОЙ ") + heroLevel +
-                " · " + (if (isEnglish) "HP " else "ОЗ ") + heroHp + "/" + heroMaxHp() +
-                "\n" + (if (isEnglish) "MANA " else "МАНА ") + mana.toInt() + "/" + maxMana().toInt() +
-                " · " + (if (isEnglish) "STRIKE " else "УРОН ") + (totalDamage() - boss.armor).coerceAtLeast(1) +
-                " · " + (if (isEnglish) "SKILLS " else "НАВЫКИ ") +
-                heroSkillStrike + "/" + heroSkillShield + "/" + heroSkillHeal
-            textSize = 13f; setTextColor(Color.rgb(173,194,232)); gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(8))
+
+        val feedback = TextView(this).apply {
+            text = ""; textSize = 12f; setTextColor(Color.rgb(255, 207, 117))
+            gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(5), 0, dp(2))
         }
-        bossPageStatusView = bossStatus
-        body.addView(bossStatus)
-        body.addView(makeButton(if (isEnglish) "⚔ QUICK STRIKE" else "⚔ БЫСТРЫЙ УДАР", true).apply {
+        bossPageCombatFeedbackView = feedback
+        body.addView(feedback)
+
+        val status = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.rgb(173,194,232)); gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, dp(6))
+        }
+        bossPageStatusView = status
+        body.addView(status)
+
+        val quickButton = makeButton(if (isEnglish) "⚔ QUICK STRIKE" else "⚔ БЫСТРЫЙ УДАР", true).apply {
             setOnClickListener {
-                resolveHeroAction(boss, bossArt, 1.0, effect = "QUICK")
-                showBoss()
+                resolveHeroAction(currentBoss(), 1.0, effect = "QUICK", actionKind = "QUICK")
             }
-        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
+        }
+        bossPageQuickButton = quickButton
+        body.addView(quickButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(6) })
+
         val strikeButton = makeButton(
-            (if (isEnglish) "✦ ARCANE STRIKE · 25 MANA" else "✦ ТАЙНЫЙ УДАР · 25 МАНЫ") +
-                (if (strikeCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + strikeCooldown else ""),
-            false
+            if (isEnglish) "✦ ARCANE STRIKE · 25 MANA" else "✦ ТАЙНЫЙ УДАР · 25 МАНЫ", false
         ).apply {
-            isEnabled = heroSkillStrike > 0 && strikeCooldown == 0 && mana >= strikeManaCost()
-            alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
-                if (spendMana(strikeManaCost())) resolveHeroAction(boss, bossArt, 3.0 + heroSkillStrike * .75, 2, "ARCANE")
-                showBoss()
+                if (spendMana(strikeManaCost())) {
+                    resolveHeroAction(currentBoss(), 3.0 + heroSkillStrike * .75, 2, "ARCANE", "ARCANE")
+                }
             }
         }
         bossPageStrikeButton = strikeButton
-        body.addView(strikeButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        body.addView(strikeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
+
         val shieldButton = makeButton(
-            (if (isEnglish) "◈ GUARDIAN AEGIS · 20 MANA" else "◈ ЭГИДА ХРАНИТЕЛЯ · 20 МАНЫ") +
-                (if (shieldCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + shieldCooldown else ""),
-            false
+            if (isEnglish) "◈ GUARDIAN AEGIS · 20 MANA" else "◈ ЭГИДА ХРАНИТЕЛЯ · 20 МАНЫ", false
         ).apply {
-            isEnabled = heroSkillShield > 0 && shieldCooldown == 0 && mana >= shieldManaCost()
-            alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
                 if (!spendMana(shieldManaCost())) return@setOnClickListener
                 shieldCharges = 1
                 shieldCooldown = 4
-                resolveHeroAction(boss, bossArt, 0.0, effect = "SHIELD")
-                showBoss()
+                resolveHeroAction(currentBoss(), 0.0, effect = "SHIELD", actionKind = "SHIELD")
             }
         }
         bossPageShieldButton = shieldButton
-        body.addView(shieldButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        body.addView(shieldButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
+
         val healButton = makeButton(
-            (if (isEnglish) "♥ VITAL SURGE · 30 MANA" else "♥ ВСПЛЕСК ЖИЗНИ · 30 МАНЫ") +
-                (if (healCooldown > 0) (if (isEnglish) " · CD " else " · ОТКАТ ") + healCooldown else ""),
-            false
+            if (isEnglish) "♥ VITAL SURGE · 30 MANA" else "♥ ВСПЛЕСК ЖИЗНИ · 30 МАНЫ", false
         ).apply {
-            isEnabled = heroSkillHeal > 0 && healCooldown == 0 && mana >= healManaCost()
-            alpha = if (isEnabled) 1f else .42f
             setOnClickListener {
                 if (!spendMana(healManaCost())) return@setOnClickListener
-                val heal = (heroMaxHp() * (.25 + heroSkillHeal * .05)).roundToInt()
-                heroHp = (heroHp + heal).coerceAtMost(heroMaxHp())
+                val healing = (heroMaxHp() * (.25 + heroSkillHeal * .05)).roundToInt()
+                heroHp = (heroHp + healing).coerceAtMost(heroMaxHp())
                 healCooldown = 4
-                resolveHeroAction(boss, bossArt, 0.0, effect = "HEAL")
-                showBoss()
+                resolveHeroAction(currentBoss(), 0.0, effect = "HEAL", actionKind = "HEAL")
             }
         }
         bossPageHealButton = healButton
-        body.addView(healButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
+        body.addView(healButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
+
         body.addView(TextView(this).apply {
             text = if (isEnglish)
-                "Unlock skills in Hero. Cooldowns are measured in turns. Victory grants gold and hero XP."
-            else "Открывай навыки в меню героя. Перезарядка считается ходами. Победа даёт золото и опыт героя."
-            textSize = 11f; setTextColor(Color.rgb(145,164,203)); gravity = Gravity.CENTER
-            setPadding(dp(6), dp(10), dp(6), dp(6))
+                "Bosses grow stronger with every victory. Each encounter has a new form, dungeon and random event."
+            else "Каждая победа усиливает следующих боссов. У каждого боя новая форма, подземелье и случайное событие."
+            textSize = 10f; setTextColor(Color.rgb(145,164,203)); gravity = Gravity.CENTER
+            setPadding(dp(6), dp(9), dp(6), dp(6))
         })
         showPage(body, 4)
+        refreshBossPageUi()
     }
 
-    private fun resolveHeroAction(boss: Boss, bossArt: BossView, multiplier: Double, cooldown: Int = 0, effect: String? = null) {
+    private fun resolveHeroAction(
+        boss: Boss,
+        multiplier: Double,
+        cooldown: Int = 0,
+        effect: String? = null,
+        actionKind: String = "QUICK"
+    ) {
+        if (activeTab != 4 || bossHpLeft <= 0.0) return
+        var actualDamage = 0.0
+        var critical = false
+
         bossAnimHitNext = multiplier > 0.0
         bossAnimCriticalNext = false
         bossAnimAbilityNext = effect
         bossAnimAttackNext = false
+
         if (multiplier > 0.0) {
-            var damage = ((totalDamage() * multiplier).roundToInt() - boss.armor).coerceAtLeast(1)
+            val rawDamage = totalDamageValue() * multiplier
+            actualDamage = (rawDamage - boss.armor).coerceAtLeast(1.0).coerceAtMost(1.0e280)
             val critChance = (0.05 + heroCritChanceLevel * 0.02 + artifactBonus("CRIT_CHANCE") * 0.01).coerceAtMost(0.75)
-            val critical = Random.nextDouble() < critChance
-            if (critical) damage = (damage * (1.5 + heroCritDamageLevel * 0.25 + artifactBonus("CRIT_DAMAGE") * 0.15)).roundToInt()
-            bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
+            critical = Random.nextDouble() < critChance
+            if (critical) {
+                val critMultiplier = 1.5 + heroCritDamageLevel * 0.25 + artifactBonus("CRIT_DAMAGE") * 0.15
+                actualDamage = (actualDamage * critMultiplier).coerceAtMost(1.0e280)
+            }
+            bossHpLeft = (bossHpLeft - actualDamage).coerceAtLeast(0.0)
+            bossView?.playPlayerAttack(actionKind, critical)
             playSound(if (critical) "critical" else "hit")
-            // Vampirism is deliberately weaker and has a hard per-action HP cap.
-            // This prevents huge late-game damage numbers from turning the hero immortal.
+
+            // Healing from vampirism can never exceed 0.5% of max HP per hit.
+            // Boss counterattacks scale with hero HP, so large damage values cannot create immortality.
             val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.000025).coerceAtMost(0.00125)
             if (vampirism > 0.0) {
-                val rawHeal = (damage * vampirism).roundToInt().coerceAtLeast(0)
+                val rawHeal = (actualDamage * vampirism).coerceAtLeast(0.0)
                 val healCap = (heroMaxHp() * 0.005).roundToInt().coerceAtLeast(1)
-                val actualHeal = rawHeal.coerceAtMost(healCap)
+                val actualHeal = min(rawHeal, healCap.toDouble()).roundToInt()
                 heroHp = (heroHp + actualHeal).coerceAtMost(heroMaxHp())
             }
-            if (critical) bossAnimCriticalNext = true
+            bossPageCombatFeedbackView?.text = when {
+                critical -> (if (isEnglish) "CRITICAL HIT!  " else "КРИТИЧЕСКИЙ УДАР!  ") + compactNumber(actualDamage)
+                actionKind == "ARCANE" -> (if (isEnglish) "ARCANE STRIKE  " else "ТАЙНЫЙ УДАР  ") + compactNumber(actualDamage)
+                else -> (if (isEnglish) "HIT  " else "УДАР  ") + compactNumber(actualDamage)
+            }
+        } else {
+            bossView?.playPlayerAttack(effect ?: actionKind, false)
+            bossPageCombatFeedbackView?.text = when (effect) {
+                "SHIELD" -> if (isEnglish) "GUARDIAN AEGIS ACTIVATED" else "ЭГИДА ХРАНИТЕЛЯ АКТИВИРОВАНА"
+                "HEAL" -> if (isEnglish) "VITAL SURGE ACTIVATED" else "ВСПЛЕСК ЖИЗНИ АКТИВИРОВАН"
+                else -> ""
+            }
         }
-        if (bossHpLeft > 0) {
+
+        if (bossHpLeft > 0.0) {
             bossAnimAttackNext = true
-            var incoming = (8.0 + bossWins * 1.35 + boss.armor * .25).roundToInt().coerceAtLeast(3)
+            bossView?.playBossAttack(boss.design.attackStyle)
+            val attackRatio = boss.design.attackMultiplier.coerceIn(.08, .68)
+            var incoming = (heroMaxHp() * attackRatio * (.92 + Random.nextDouble() * .16))
+                .roundToInt().coerceAtLeast(1)
             val armorReduction = (heroArmorLevel * 0.04 + artifactBonus("ARMOR") * 0.03).coerceAtMost(0.80)
             incoming = (incoming * (1.0 - armorReduction)).roundToInt().coerceAtLeast(1)
             if (shieldCharges > 0) {
                 val reduction = (.45 + heroSkillShield * .10).coerceAtMost(.9)
-                incoming = (incoming * (1.0 - reduction)).roundToInt()
+                incoming = (incoming * (1.0 - reduction)).roundToInt().coerceAtLeast(1)
                 shieldCharges--
             }
             heroHp = (heroHp - incoming).coerceAtLeast(0)
             if (heroHp == 0) {
                 heroHp = (heroMaxHp() * .4).roundToInt().coerceAtLeast(1)
-                if (Random.nextBoolean()) {
-                    Unit
-                } else {
+                if (!Random.nextBoolean()) {
+                    // In half of defeats, the boss recovers its health; otherwise damage is preserved.
                     bossHpLeft = boss.hp
-                    Unit
                 }
+                bossPageCombatFeedbackView?.text = if (isEnglish)
+                    "THE HERO RETREATS · BOSS DAMAGE " + (if (bossHpLeft == boss.hp) "RESET" else "PRESERVED")
+                else "ГЕРОЙ ОТСТУПИЛ · УРОН БОССУ " + (if (bossHpLeft == boss.hp) "СБРОШЕН" else "СОХРАНЁН")
             }
             if (strikeCooldown > 0) strikeCooldown--
             if (shieldCooldown > 0) shieldCooldown--
             if (healCooldown > 0) healCooldown--
             if (cooldown > 0) strikeCooldown = cooldown
         }
-        if (bossHpLeft == 0) {
+
+        if (bossHpLeft <= 0.0) {
+            bossHpLeft = 0.0
             playSound("victory")
-            val adBossMultiplier = if (adBossRewardBoostPending) 1.5 else 1.0
-            val bossGoldReward = (boss.reward * reincarnationMultiplier * adBossMultiplier).coerceAtMost(1_000_000_000.0)
-            coins += bossGoldReward
-            if (adBossMultiplier > 1.0) {
-                Toast.makeText(this, (if (isEnglish) "Boss ad bonus applied: +" else "Бонус рекламы босса применён: +") + compactNumber(bossGoldReward), Toast.LENGTH_LONG).show()
+            val adMultiplier = if (adBossRewardBoostPending) 1.5 else 1.0
+            val bossGoldReward = (boss.reward * boss.design.rewardMultiplier *
+                reincarnationMultiplier * adMultiplier).coerceAtMost(1.0e280)
+            coins = (coins + bossGoldReward).coerceAtMost(1.0e280)
+            if (adMultiplier > 1.0) {
+                Toast.makeText(this, (if (isEnglish) "Boss ad bonus applied: +" else "Бонус рекламы босса применён: +") +
+                    compactNumber(bossGoldReward), Toast.LENGTH_LONG).show()
             }
             adBossRewardBoostPending = false
             awardBossExperience(bossWins)
             rollArtifactDrop()
             bossWins++
-            bossHpLeft = -1
+            bossHpLeft = -1.0
+            bossHpMax = -1.0
+            bossHpStage = -1
             shieldCharges = 0
-            Unit
+            bossPageCombatFeedbackView?.text = if (isEnglish) "VICTORY! NEXT BOSS IS STRONGER" else "ПОБЕДА! СЛЕДУЮЩИЙ БОСС СТАНЕТ СИЛЬНЕЕ"
         }
+
         refreshUi()
         saveGame()
         saveBossProgress()
@@ -1758,11 +1851,21 @@ class MainActivity : Activity() {
     }
 
     private fun compactNumber(value: Double): String {
-        val units = listOf("K", "M", "B", "T", "Qa", "Qi")
-        if (value < 1000.0) return value.coerceAtLeast(0.0).roundToLong().toString()
-        var scaled = value
+        if (!value.isFinite()) return "∞"
+        val safe = value.coerceAtLeast(0.0)
+        if (safe < 1000.0) return safe.roundToLong().toString()
+        val units = arrayOf(
+            "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No",
+            "Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod",
+            "Vg", "Uvg", "Dvg", "Tvg", "Qavg", "Qivg", "Sxvg", "Spvg", "Ocvg", "Novg"
+        )
+        var scaled = safe
         var unit = -1
-        while (scaled >= 1000.0 && unit < units.lastIndex) { scaled /= 1000.0; unit++ }
+        while (scaled >= 1000.0 && unit < units.lastIndex) {
+            scaled /= 1000.0
+            unit++
+        }
+        if (scaled >= 1000.0) return String.format(java.util.Locale.US, "%.2e", safe)
         val digits = if (scaled >= 100.0) 0 else if (scaled >= 10.0) 1 else 2
         return String.format(java.util.Locale.US, "%." + digits + "f", scaled) + units[unit]
     }
@@ -1832,9 +1935,10 @@ class MainActivity : Activity() {
     private fun saveBossProgress() {
         getSharedPreferences("save", MODE_PRIVATE).edit()
             .putInt("bossWins", bossWins)
-            .putInt("bossHpLeft", bossHpLeft)
             .putInt("bossHpStage", bossWins)
-            .commit()
+            .putString("bossHpLeftDouble", bossHpLeft.toString())
+            .putString("bossHpMaxDouble", bossHpMax.toString())
+            .apply()
     }
 
     private fun saveGame() {
@@ -1852,8 +1956,9 @@ class MainActivity : Activity() {
             .putInt("damageLevel", damageLevel)
             .putInt("speedLevel", speedLevel)
             .putInt("bossWins", bossWins)
-            .putInt("bossHpLeft", bossHpLeft)
             .putInt("bossHpStage", bossWins)
+            .putString("bossHpLeftDouble", bossHpLeft.toString())
+            .putString("bossHpMaxDouble", bossHpMax.toString())
             .putLong("manaMilli", (mana * 1000.0).toLong())
             .putInt("manaCapacityLevel", manaCapacityLevel).putInt("manaRegenLevel", manaRegenLevel)
             .putLong("lastManaTimestamp", lastManaTimestamp)
@@ -1897,7 +2002,15 @@ class MainActivity : Activity() {
         damageLevel = prefs.getInt("damageLevel", 0).coerceIn(0, 1_000_000)
         speedLevel = prefs.getInt("speedLevel", 0).coerceIn(0, 1_000_000)
         bossWins = prefs.getInt("bossWins", 0).coerceIn(0, 100_000)
-        bossHpLeft = if (prefs.getInt("bossHpStage", -1) == bossWins) prefs.getInt("bossHpLeft", -1) else -1
+        bossHpStage = prefs.getInt("bossHpStage", -1)
+        if (bossHpStage == bossWins) {
+            bossHpLeft = prefs.getString("bossHpLeftDouble", null)?.toDoubleOrNull()
+                ?: prefs.getInt("bossHpLeft", -1).toDouble()
+            bossHpMax = prefs.getString("bossHpMaxDouble", null)?.toDoubleOrNull() ?: -1.0
+        } else {
+            bossHpLeft = -1.0
+            bossHpMax = -1.0
+        }
         manaCapacityLevel = prefs.getInt("manaCapacityLevel", 0).coerceIn(0, 1_000_000)
         manaRegenLevel = prefs.getInt("manaRegenLevel", 0).coerceIn(0, 1_000_000)
         mana = (prefs.getLong("manaMilli", 100000L) / 1000.0).coerceIn(0.0, maxMana())
