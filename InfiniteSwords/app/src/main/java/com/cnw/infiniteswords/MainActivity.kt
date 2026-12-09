@@ -545,6 +545,44 @@ class MainActivity : Activity() {
             "УР. " to "TIER "
         )
 
+        extra += mapOf(
+            "РУССКИЙ" to "RUSSIAN",
+            "КУЗНЯ" to "FORGE",
+            "МАГАЗИН" to "SHOP",
+            "АРСЕНАЛ" to "ARSENAL",
+            "БОССЫ" to "BOSSES",
+            "ОТКРЫТЬ СЛОТ РЕЛИКВИИ " to "UNLOCK RELIC SLOT ",
+            "СЛОТ " to "SLOT ",
+            " ОТКРЫТ" to " UNLOCKED",
+            "ЗАПАС МАНЫ · УР. " to "MANA CAPACITY · LV. ",
+            "РЕГЕНЕРАЦИЯ МАНЫ · УР. " to "MANA REGEN · LV. ",
+            "ДОСТУПНО ЗОЛОТА  " to "AVAILABLE GOLD  ",
+            "Недостаточно золота или нет свободной клетки." to "Not enough gold or no free cell.",
+            "Все слоты реликвий заняты." to "All relic slots are full.",
+            "ПРОСТАЯ КОВКА · СТАЛЬ" to "BASIC FORGED STEEL",
+            "ГРУБОЕ · НЕОБРАБОТАННОЕ ЖЕЛЕЗО" to "ROUGH / UNFINISHED IRON",
+            "КАЧЕСТВЕННАЯ РАБОТА КУЗНЕЦА" to "CRAFTED WEAPON",
+            "МАСТЕРСКАЯ РАБОТА" to "MASTERWORK",
+            "ЛЕГЕНДАРНОЕ · ФАНТАСТИЧЕСКОЕ ОРУЖИЕ" to "LEGENDARY / FANTASY",
+            "ПОСМОТРЕТЬ ПОСЛЕ КОВКИ" to "PREVIEW NEXT FORGE",
+            "РЕЗУЛЬТАТ СЛЕДУЮЩЕЙ КОВКИ · НЕ КУПЛЕНО" to "NEXT FORGE RESULT · NOT PURCHASED",
+            "ПОКАЗАТЬ ТЕКУЩИЙ КЛИНОК" to "SHOW CURRENT DESIGN",
+            "ДРУГОЙ ЭСКИЗ КЛИНКА" to "GENERATE ANOTHER SHAPE",
+            "ОБЫЧНЫЙ" to "COMMON",
+            "РЕДКИЙ" to "RARE",
+            "ЭПИЧЕСКИЙ" to "EPIC",
+            "ЛЕГЕНДАРНЫЙ" to "LEGENDARY",
+            "МИФИЧЕСКИЙ" to "MYTHIC",
+            "СНЯТЬ" to "UNEQUIP",
+            "НАДЕТЬ" to "EQUIP",
+            "СБРОШЕН" to "RESET",
+            "СОХРАНЁН" to "PRESERVED",
+            "Бонус рекламы босса применён: +" to "Boss ad bonus applied: +",
+            "✦ ЛОКАЛЬНЫЙ ИИ · РАБОТАЕТ ОФЛАЙН" to "✦ LOCAL AI · RUNNING OFFLINE",
+            "ЛОКАЛЬНЫЙ ИИ · ПЕРВАЯ ЗАГРУЗКА МОДЕЛИ" to "LOCAL AI · FIRST MODEL DOWNLOAD",
+            "✦ ЛОКАЛЬНЫЙ ИИ · СОХРАНЁН ДЛЯ РАБОТЫ ОФЛАЙН" to "✦ LOCAL AI · SAVED FOR OFFLINE USE",
+            "ЛОКАЛЬНЫЙ ИИ · ВСТРОЕННЫЙ ГЕНЕРАТОР" to "LOCAL AI · BUILT-IN GENERATOR"
+        )
         val translations = exact + extra
         translations[source]?.let { return it }
         var result = source
@@ -931,11 +969,16 @@ class MainActivity : Activity() {
         heroPageManaTextView = null
         heroPageManaBar = null
         bossPageStatusView = null
+        bossPageNameView = null
+        bossPageEventView = null
+        bossPageCombatFeedbackView = null
         bossPageHpBar = null
         bossPageHpTextView = null
+        bossPageQuickButton = null
         bossPageStrikeButton = null
         bossPageShieldButton = null
         bossPageHealButton = null
+        bossVisualEncounter = -1
         bossView = null
     }
 
@@ -1031,7 +1074,23 @@ class MainActivity : Activity() {
 
 
     private fun upgradeDescription(index: Int): String {
-        val description = when (index) {
+        if (isEnglish) return when (index) {
+            0 -> {
+                val current = spawnIntervalMs() / 1000.0
+                val next = (30000.0 * .88.pow(speedLevel + 1)).coerceAtLeast(9000.0) / 1000.0
+                if (current <= 9.0) "Spawn speed is at its limit: one sword every 9 seconds."
+                else "Spawn interval: " + "%.1f".format(current) + " sec → " + "%.1f".format(next) +
+                    " sec (−" + "%.1f".format(current-next) + " sec; −" + "%.1f".format((current-next)/current*100) + "%)."
+            }
+            1 -> "Sword damage multiplier: ×" + "%.2f".format(1.0 + damageLevel * .18) +
+                " → ×" + "%.2f".format(1.0 + (damageLevel + 1) * .18) + ". Each level adds 18% base sword damage."
+            2 -> "Passive income multiplier: ×" + "%.2f".format(1.0 + incomeLevel * .15) +
+                " → ×" + "%.2f".format(1.0 + (incomeLevel + 1) * .15) + ". Each level adds 15% base income."
+            3 -> "Maximum health: " + heroMaxHp() + " → " + (heroMaxHp() + 25) +
+                " HP. Regeneration: +3 HP/sec per level."
+            else -> "Hero power: +" + heroPowerLevel + "% → +" + (heroPowerLevel + 1) + "% sword damage."
+        }
+        return when (index) {
             0 -> {
                 val current = spawnIntervalMs() / 1000.0
                 val next = (30000.0 * .88.pow(speedLevel + 1)).coerceAtLeast(9000.0) / 1000.0
@@ -1047,7 +1106,6 @@ class MainActivity : Activity() {
                 " ОЗ. Регенерация: +3 ОЗ/с за уровень."
             else -> "Сила героя: +" + heroPowerLevel + "% → +" + (heroPowerLevel + 1) + "% к урону мечей."
         }
-        return translateText(description)
     }
 
     private fun showUpgrades() {
@@ -1121,7 +1179,15 @@ class MainActivity : Activity() {
             (1.0 + (mastery + 1) * .06) * (1.0 + incomeLevel * .15) * reincarnationMultiplier
         val damageNext = tier.coerceAtMost(maxSwordTier).toDouble().pow(1.45) *
             (1.0 + (mastery + 1) * .09) * (1.0 + damageLevel * .18) * reincarnationMultiplier
-        return "ДОХОД: ${"%.2f".format(incomeNow)} → ${"%.2f".format(incomeNext)} зол./с (+6%).\nУРOН МЕЧА: ${"%.1f".format(damageNow)} → ${"%.1f".format(damageNext)} за удар (+9%)."
+        return if (isEnglish) {
+            "INCOME: " + "%.2f".format(incomeNow) + " → " + "%.2f".format(incomeNext) +
+                " gold/sec (+6%).\nSWORD DAMAGE: " + "%.1f".format(damageNow) + " → " +
+                "%.1f".format(damageNext) + " per hit (+9%)."
+        } else {
+            "ДОХОД: " + "%.2f".format(incomeNow) + " → " + "%.2f".format(incomeNext) +
+                " зол./с (+6%).\nУРOН МЕЧА: " + "%.1f".format(damageNow) + " → " +
+                "%.1f".format(damageNext) + " за удар (+9%)."
+        }
     }
 
     private fun showArsenal() {
@@ -1379,8 +1445,21 @@ class MainActivity : Activity() {
         clearPageViewReferences()
         val earned = reincarnationReward()
         val body = page("РЕИНКАРНАЦИЯ", "Начни новый цикл и получи постоянное усиление.")
+        val confirmationText = if (isEnglish) {
+            "YOU WILL RECEIVE  +" + earned + " REBIRTH POINTS\nTOTAL BONUS  ×" +
+                "%.2f".format(reincarnationMultiplier) + " → ×" +
+                "%.2f".format(reincarnationMultiplier + earned * 0.05) +
+                "\n\nRESET: BOARD, GOLD, BOSS PROGRESS, STANDARD UPGRADES, MANA UPGRADES AND HERO ATTRIBUTE UPGRADES. MANA RETURNS TO 100." +
+                "\n\nKEPT: HERO LEVEL AND XP, ARTIFACTS AND EQUIPMENT, HERO SKILLS, REBIRTH POINTS, GLOBAL MULTIPLIER AND SWORD MASTERY."
+        } else {
+            "ТЫ ПОЛУЧИШЬ  +" + earned + " ОЧКОВ РЕИНКАРНАЦИИ\nОБЩИЙ БОНУС  ×" +
+                "%.2f".format(reincarnationMultiplier) + " → ×" +
+                "%.2f".format(reincarnationMultiplier + earned * 0.05) +
+                "\n\nСБРОСЯТСЯ: ПОЛЕ, ЗОЛОТО, ПРОГРЕСС БОССОВ, ОБЫЧНЫЕ УЛУЧШЕНИЯ, УЛУЧШЕНИЯ МАНЫ И УРОВНИ УЛУЧШЕНИЙ ГЕРОЯ. МАНА ВЕРНЁТСЯ К 100." +
+                "\n\nСОХРАНЯТСЯ: УРОВЕНЬ И ОПЫТ ГЕРОЯ, АРТЕФАКТЫ И СНАРЯЖЕНИЕ, НАВЫКИ ГЕРОЯ, ОЧКИ РЕИНКАРНАЦИИ, ОБЩИЙ МНОЖИТЕЛЬ И МАСТЕРСТВО МЕЧЕЙ."
+        }
         body.addView(TextView(this).apply {
-            text = "ТЫ ПОЛУЧИШЬ  +$earned ОЧКОВ РЕИНКАРНАЦИИ\nОБЩИЙ БОНУС  ×${"%.2f".format(reincarnationMultiplier)} → ×${"%.2f".format(reincarnationMultiplier + earned * 0.05)}\n\nСБРОСЯТСЯ: ПОЛЕ, ЗОЛОТО, ПРОГРЕСС БОССОВ, ОБЫЧНЫЕ УЛУЧШЕНИЯ, УЛУЧШЕНИЯ МАНЫ И УРОВНИ УЛУЧШЕНИЙ ГЕРОЯ. МАНА ВЕРНЁТСЯ К 100.\n\nСОХРАНЯТСЯ: УРОВЕНЬ И ОПЫТ ГЕРОЯ, АРТЕФАКТЫ И СНАРЯЖЕНИЕ, НАВЫКИ ГЕРОЯ, ОЧКИ РЕИНКАРНАЦИИ, ОБЩИЙ МНОЖИТЕЛЬ И МАСТЕРСТВО МЕЧЕЙ."
+            text = confirmationText
             textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setLineSpacing(dp(5).toFloat(), 1f)
             setPadding(dp(8), dp(18), dp(8), dp(22))
@@ -1612,7 +1691,7 @@ class MainActivity : Activity() {
                 val newCost = heroUpgradeCost(newLevel,kind)
                 val newCapped = kind == 1 && newLevel >= 50
                 details.text = title + " · " + newLevel + "\n" + descriptionFor(newLevel)
-                upgradeButton.text = if(newCapped) "MAX" else compactNumber(newCost.toDouble()) + " зол."
+                upgradeButton.text = if(newCapped) "MAX" else compactNumber(newCost.toDouble()) + (if (isEnglish) " GOLD" else " зол.")
                 upgradeButton.isEnabled = !newCapped
                 upgradeButton.alpha = if(newCapped) .4f else 1f
                 heroPageStatsView?.text = (if (isEnglish) "LEVEL " else "УРОВЕНЬ ") + heroLevel + " · " + heroHp + "/" + heroMaxHp() + (if (isEnglish) " HP" else " ОЗ")
