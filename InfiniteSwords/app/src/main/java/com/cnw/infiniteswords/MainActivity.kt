@@ -81,6 +81,8 @@ class MainActivity : Activity() {
     private var bossAnimAbilityNext: String? = null
     private var bossAnimAttackNext = false
     private val swordEnhancements = IntArray(1001)
+    // Per-tier shop purchase counters make every repeat purchase progressively more expensive.
+    private val shopPurchaseCounts = IntArray(1001)
     private var selectedSwordTier = 1
     private var previewUpgrade = false
     private var previewSeed = 104729
@@ -541,7 +543,12 @@ class MainActivity : Activity() {
     private fun spawnIntervalMs(): Long = (30000L * .88.pow(speedLevel)).toLong().coerceAtLeast(9000L)
     private fun shopMaxLevel(): Int = (highestLevel() - 2).coerceIn(0, maxSwordTier)
     // Higher tiers cost more per unit of income, so merging remains worthwhile.
-    private fun swordCost(level: Int): Long = (20.0 * 2.55.pow((level - 1).coerceAtMost(999))).coerceAtMost(9_000_000_000_000_000.0).roundToLong()
+    private fun swordCost(level: Int): Long {
+        val safeLevel = level.coerceIn(1, shopPurchaseCounts.lastIndex)
+        val baseCost = 20.0 * 2.55.pow((safeLevel - 1).coerceAtMost(999))
+        val repeatMultiplier = 1.12.pow(shopPurchaseCounts[safeLevel].coerceIn(0, 1000).toDouble())
+        return (baseCost * repeatMultiplier).coerceAtMost(9_000_000_000_000_000.0).roundToLong()
+    }
 
     private fun onCellTap(index: Int) {
         if (selected < 0) {
@@ -828,6 +835,8 @@ class MainActivity : Activity() {
             return
         }
         coins -= cost.toDouble()
+        shopPurchaseCounts[level.coerceIn(1, shopPurchaseCounts.lastIndex)] =
+            (shopPurchaseCounts[level.coerceIn(1, shopPurchaseCounts.lastIndex)] + 1).coerceAtMost(1_000_000)
         playSound("buy")
         val empty = board.indices.filter { board[it] == 0 }
         board[empty.random()] = level
@@ -1123,6 +1132,7 @@ class MainActivity : Activity() {
         reincarnationMultiplier = (reincarnationMultiplier + earned * 0.05).coerceAtMost(1_000_000_000.0)
         maxSwordTier = (maxSwordTier + 1).coerceAtMost(1000)
         board.fill(0)
+        shopPurchaseCounts.fill(0)
         board[12] = 1
         board[13] = 1
         coins = 40.0
@@ -1287,7 +1297,7 @@ class MainActivity : Activity() {
         val capped = kind == 1 && level >= 50
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(5),dp(6),dp(5)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(10).toFloat(); setStroke(dp(1),Color.rgb(38,58,91)) } }
         fun descriptionFor(currentLevel: Int): String =
-            if (kind == 1) (if (isEnglish) "+0.01% · " else "+0,01% · ") + "%.2f".format(currentLevel.coerceAtMost(50) * .01) + (if (isEnglish) "/0.5% max" else "/0,5% максимум")
+            if (kind == 1) (if (isEnglish) "+0.0025% · " else "+0,0025% · ") + "%.4f".format(currentLevel.coerceAtMost(50) * .0025) + (if (isEnglish) "/0.125% max · 0.5% HP heal cap/hit" else "/0,125% максимум · лимит лечения 0,5% ОЗ/удар")
             else if (kind == 4) (if (isEnglish) "+25 max HP · +3 HP/sec" else "+25 к макс. ОЗ · +3 ОЗ/с") else description
         val details = TextView(this).apply { text = title + " · " + level + "\n" + descriptionFor(level); textSize = 10f; setTextColor(Color.rgb(210,220,239)); maxLines = 2 }
         row.addView(details, LinearLayout.LayoutParams(0,-2,1f))
@@ -1376,7 +1386,7 @@ class MainActivity : Activity() {
         }
         body.addView(TextView(this).apply { text = if (isEnglish) "HERO ATTRIBUTES · GOLD" else "ХАРАКТЕРИСТИКИ ГЕРОЯ · ЗОЛОТО"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(0,dp(9),0,dp(3)) })
         addHeroUpgradeCard(body,0,if(isEnglish) "ARMOR" else "БРОНЯ",if(isEnglish) "−4% incoming damage" else "−4% входящего урона")
-        addHeroUpgradeCard(body,1,if(isEnglish) "VAMPIRISM" else "ВАМПИРИЗМ",if(isEnglish) "0.01% per level · max 0.5%" else "0,01% за уровень · максимум 0,5%")
+        addHeroUpgradeCard(body,1,if(isEnglish) "VAMPIRISM" else "ВАМПИРИЗМ",if(isEnglish) "0.0025% per level · max 0.125% · healing capped per hit" else "0,0025% за уровень · максимум 0,125% · лечение ограничено за удар")
         addHeroUpgradeCard(body,2,if(isEnglish) "CRIT DAMAGE" else "КРИТ. УРОН",if(isEnglish) "+25% crit multiplier" else "+25% множителя крита")
         addHeroUpgradeCard(body,3,if(isEnglish) "CRIT CHANCE" else "ШАНС КРИТА",if(isEnglish) "+2% critical chance" else "+2% шанса крита")
         addHeroUpgradeCard(body,4,if(isEnglish) "VITALITY" else "ЖИВУЧЕСТЬ",if(isEnglish) "+25 max HP · +3 HP/sec" else "+25 к максимальному ОЗ · +3 ОЗ/с")
@@ -1513,8 +1523,15 @@ class MainActivity : Activity() {
             if (critical) damage = (damage * (1.5 + heroCritDamageLevel * 0.25 + artifactBonus("CRIT_DAMAGE") * 0.15)).roundToInt()
             bossHpLeft = (bossHpLeft - damage).coerceAtLeast(0)
             playSound(if (critical) "critical" else "hit")
-            val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.0001).coerceAtMost(0.005)
-            if (vampirism > 0.0) heroHp = (heroHp + (damage * vampirism).roundToInt()).coerceAtMost(heroMaxHp())
+            // Vampirism is deliberately weaker and has a hard per-action HP cap.
+            // This prevents huge late-game damage numbers from turning the hero immortal.
+            val vampirism = (heroVampirismLevel.coerceAtMost(50) * 0.000025).coerceAtMost(0.00125)
+            if (vampirism > 0.0) {
+                val rawHeal = (damage * vampirism).roundToInt().coerceAtLeast(0)
+                val healCap = (heroMaxHp() * 0.005).roundToInt().coerceAtLeast(1)
+                val actualHeal = rawHeal.coerceAtMost(healCap)
+                heroHp = (heroHp + actualHeal).coerceAtMost(heroMaxHp())
+            }
             if (critical) bossAnimCriticalNext = true
         }
         if (bossHpLeft > 0) {
@@ -1850,6 +1867,7 @@ class MainActivity : Activity() {
             .putInt("maxSwordTier", maxSwordTier)
             .putInt("heroSkillStrike", heroSkillStrike).putInt("heroSkillShield", heroSkillShield).putInt("heroSkillHeal", heroSkillHeal)
             .putString("swordEnhancements", swordEnhancements.joinToString(","))
+            .putString("shopPurchaseCounts", shopPurchaseCounts.joinToString(","))
             .putLong("spawnElapsed", spawnElapsed)
             .putInt("boardSize", 5)
             .putBoolean("isEnglish", isEnglish)
@@ -1913,6 +1931,10 @@ class MainActivity : Activity() {
         heroSkillHeal = prefs.getInt("heroSkillHeal", 0).coerceIn(0, 1_000_000)
         prefs.getString("swordEnhancements", null)?.split(",")?.forEachIndexed { index, value ->
             if (index in swordEnhancements.indices) swordEnhancements[index] = value.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0
+        }
+        shopPurchaseCounts.fill(0)
+        prefs.getString("shopPurchaseCounts", null)?.split(",")?.forEachIndexed { index, value ->
+            if (index in shopPurchaseCounts.indices) shopPurchaseCounts[index] = value.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0
         }
         heroLevel = prefs.getInt("heroLevel", 1).coerceIn(1, 1_000_000)
         heroXp = prefs.getLong("heroXpLong", prefs.getInt("heroXp", 0).toLong()).coerceIn(0L, Long.MAX_VALUE / 2L)
