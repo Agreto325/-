@@ -1420,53 +1420,149 @@ class MainActivity : Activity() {
     private fun showEquipment() {
         clearPageViewReferences()
         val body = page(if (isEnglish) "EQUIPMENT" else "СНАРЯЖЕНИЕ", "")
-        body.addView(TextView(this).apply { text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/" + artifactSlotCount; textSize = 12f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER })
-        val chancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),dp(7),dp(8),dp(7)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat() } }
-        chancePanel.addView(TextView(this).apply { text = if (isEnglish) "BOSS DROP CHANCE" else "ШАНС ВЫПАДЕНИЯ С БОССА"; textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
-        chancePanel.addView(TextView(this).apply { text = if (isEnglish) "TOTAL DROP 50% · RARITY WEIGHTS: COMMON 30 · RARE 15 · EPIC 5 · LEGENDARY 2 · MYTHIC 1" else "ОБЩИЙ ШАНС 50% · ВЕС РЕДКОСТИ: ОБЫЧНЫЙ 30 · РЕДКИЙ 15 · ЭПИЧЕСКИЙ 5 · ЛЕГЕНДАРНЫЙ 2 · МИФИЧЕСКИЙ 1"; textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 3 })
+        val equippedHeader = TextView(this).apply {
+            text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") + equippedArtifactIds.size + "/" + artifactSlotCount
+            textSize = 12f; setTextColor(Color.rgb(118,207,255)); gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, dp(5))
+        }
+        body.addView(equippedHeader)
+        val chancePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8),dp(7),dp(8),dp(7))
+            background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat() }
+        }
+        chancePanel.addView(TextView(this).apply {
+            text = if (isEnglish) "BOSS DROP CHANCE" else "ШАНС ВЫПАДЕНИЯ С БОССА"
+            textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        })
+        chancePanel.addView(TextView(this).apply {
+            text = if (isEnglish)
+                "TOTAL DROP 50% · RARITY WEIGHTS: COMMON 30 · RARE 15 · EPIC 5 · LEGENDARY 2 · MYTHIC 1"
+            else "ОБЩИЙ ШАНС 50% · ВЕС РЕДКОСТИ: ОБЫЧНЫЙ 30 · РЕДКИЙ 15 · ЭПИЧЕСКИЙ 5 · ЛЕГЕНДАРНЫЙ 2 · МИФИЧЕСКИЙ 1"
+            textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 3
+        })
         body.addView(chancePanel,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(7) })
-        if (artifactSlotCount < 5) {
-            for (slot in (artifactSlotCount + 1)..5) {
+
+        val slotButtons = linkedMapOf<Int, Button>()
+        fun updateSlotButtons() {
+            slotButtons.forEach { (slot, button) ->
                 val cost = if (slot == 4) 50 else 100
-                body.addView(makeButton(
-                    (if (isEnglish) "UNLOCK RELIC SLOT $slot · " else "ОТКРЫТЬ СЛОТ РЕЛИКВИИ $slot · ") + cost + (if (isEnglish) " RP" else " ОР"),
-                    false
-                ).apply {
-                    isEnabled = slot == artifactSlotCount + 1 && reincarnationPoints >= cost
-                    alpha = if (isEnabled) 1f else .45f
-                    setOnClickListener {
-                        if (reincarnationPoints >= cost && artifactSlotCount == slot - 1) {
-                            reincarnationPoints -= cost
-                            artifactSlotCount = slot
-                            saveGame()
-                            showEquipment()
-                            refreshUi()
-                        }
-                    }
-                }, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(4) })
+                val unlocked = slot <= artifactSlotCount
+                button.text = when {
+                    unlocked -> (if (isEnglish) "SLOT " else "СЛОТ ") + slot + (if (isEnglish) " UNLOCKED" else " ОТКРЫТ")
+                    else -> (if (isEnglish) "UNLOCK RELIC SLOT " else "ОТКРЫТЬ СЛОТ РЕЛИКВИИ ") +
+                        slot + " · " + cost + (if (isEnglish) " RP" else " ОР")
+                }
+                button.isEnabled = !unlocked && slot == artifactSlotCount + 1 && reincarnationPoints >= cost
+                button.alpha = if (unlocked) .45f else if (button.isEnabled) 1f else .45f
             }
         }
-        if (artifactInventory.isEmpty()) body.addView(TextView(this).apply { text = if (isEnglish) "No artifacts" else "Артефактов пока нет"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(8),dp(15),dp(8),dp(15)) })
+        if (artifactSlotCount < 5) {
+            for (slot in (artifactSlotCount + 1)..5) {
+                val slotButton = makeButton("", false)
+                slotButton.setOnClickListener {
+                    val cost = if (slot == 4) 50 else 100
+                    if (slot == artifactSlotCount + 1 && reincarnationPoints >= cost) {
+                        reincarnationPoints -= cost
+                        artifactSlotCount = slot
+                        saveGame()
+                        refreshUi()
+                        equippedHeader.text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") +
+                            equippedArtifactIds.size + "/" + artifactSlotCount
+                        updateSlotButtons()
+                        slotButton.animate().alpha(.75f).setDuration(80).withEndAction {
+                            slotButton.animate().alpha(.45f).setDuration(120).start()
+                        }.start()
+                    }
+                }
+                slotButtons[slot] = slotButton
+                body.addView(slotButton,LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(4) })
+            }
+            updateSlotButtons()
+        }
+
+        val emptyView = TextView(this).apply {
+            text = if (isEnglish) "No artifacts yet" else "Артефактов пока нет"
+            textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(8),dp(15),dp(8),dp(15))
+            visibility = if (artifactInventory.isEmpty()) View.VISIBLE else View.GONE
+        }
+        body.addView(emptyView)
+
         artifactInventory.sortedByDescending { it.id }.forEach { item ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6),dp(5),dp(6),dp(5)); background = GradientDrawable().apply { setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat(); setStroke(dp(1),rarityColor(item.rarity)) } }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6),dp(5),dp(6),dp(5))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(17,27,54)); cornerRadius = dp(11).toFloat()
+                    setStroke(dp(1), rarityColor(item.rarity))
+                }
+            }
             row.addView(ArtifactView(this,item.type,item.rarity),LinearLayout.LayoutParams(dp(58),dp(58)))
-            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6),0,dp(3),0) }
-            details.addView(TextView(this).apply { text = artifactName(item); textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; maxLines = 1 })
-            details.addView(TextView(this).apply { text = artifactBonusDisplay(item); textSize = 9f; setTextColor(Color.rgb(174,193,229)); maxLines = 2 })
-            val equipped = item.id in equippedArtifactIds
-            details.addView(makeButton(if (equipped) (if (isEnglish) "UNEQUIP" else "СНЯТЬ") else (if (isEnglish) "EQUIP" else "НАДЕТЬ"), equipped).apply {
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(6),0,dp(3),0)
+            }
+            details.addView(TextView(this).apply {
+                text = translateText(artifactName(item)); textSize = 10f
+                setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; maxLines = 1
+            })
+            details.addView(TextView(this).apply {
+                text = translateText(artifactBonusDisplay(item)); textSize = 9f
+                setTextColor(Color.rgb(174,193,229)); maxLines = 2
+            })
+            var isEquipped = item.id in equippedArtifactIds
+            val equipButton = makeButton("", isEquipped).apply {
                 textSize = 8f
-                setOnClickListener { if (equipped) equippedArtifactIds.remove(item.id) else if (equippedArtifactIds.size < artifactSlotCount) equippedArtifactIds.add(item.id); saveGame(); showEquipment() }
-            },LinearLayout.LayoutParams(dp(90),dp(30)).apply { topMargin = dp(3) })
+                setOnClickListener {
+                    if (isEquipped) {
+                        equippedArtifactIds.remove(item.id)
+                        isEquipped = false
+                    } else if (equippedArtifactIds.size < artifactSlotCount) {
+                        equippedArtifactIds.add(item.id)
+                        isEquipped = true
+                    } else {
+                        Toast.makeText(this@MainActivity,
+                            if (isEnglish) "All relic slots are full." else "Все слоты реликвий заняты.",
+                            Toast.LENGTH_SHORT).show()
+                    }
+                    text = if (isEquipped) (if (isEnglish) "UNEQUIP" else "СНЯТЬ")
+                        else (if (isEnglish) "EQUIP" else "НАДЕТЬ")
+                    saveGame()
+                    refreshUi()
+                    equippedHeader.text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") +
+                        equippedArtifactIds.size + "/" + artifactSlotCount
+                }
+            }
+            equipButton.text = if (isEquipped) (if (isEnglish) "UNEQUIP" else "СНЯТЬ")
+                else (if (isEnglish) "EQUIP" else "НАДЕТЬ")
+            details.addView(equipButton,LinearLayout.LayoutParams(dp(90),dp(30)).apply { topMargin = dp(3) })
             row.addView(details,LinearLayout.LayoutParams(0,-2,1f))
-            row.addView(makeButton(if (isEnglish) "BREAK\n+" + salvageReward(item) + " RP" else "РАЗБИТЬ\n+" + salvageReward(item) + " ОР",false).apply {
+            val breakButton = makeButton(
+                (if (isEnglish) "BREAK\\n+" else "РАЗБИТЬ\\n+") + salvageReward(item) +
+                    (if (isEnglish) " RP" else " ОР"), false
+            ).apply {
                 textSize = 8f
-                setOnClickListener { reincarnationPoints = (reincarnationPoints.toLong()+salvageReward(item)).coerceAtMost(1_000_000_000L).toInt(); artifactInventory.removeAll { it.id == item.id }; equippedArtifactIds.remove(item.id); saveGame(); showEquipment(); refreshUi() }
-            },LinearLayout.LayoutParams(dp(76),dp(52)))
+                setOnClickListener {
+                    val reward = salvageReward(item)
+                    reincarnationPoints = (reincarnationPoints.toLong() + reward)
+                        .coerceAtMost(1_000_000_000L).toInt()
+                    artifactInventory.removeAll { it.id == item.id }
+                    equippedArtifactIds.remove(item.id)
+                    saveGame()
+                    refreshUi()
+                    equippedHeader.text = (if (isEnglish) "EQUIPPED " else "НАДЕТО ") +
+                        equippedArtifactIds.size + "/" + artifactSlotCount
+                    emptyView.visibility = if (artifactInventory.isEmpty()) View.VISIBLE else View.GONE
+                    row.animate().alpha(0f).setDuration(150).withEndAction { body.removeView(row) }.start()
+                    updateSlotButtons()
+                }
+            }
+            row.addView(breakButton,LinearLayout.LayoutParams(dp(76),dp(52)))
             body.addView(row,LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(4) })
         }
         showPage(body,3)
     }
+
 
     private fun heroUpgradeCost(level: Int, kind: Int): Long {
         val base = intArrayOf(150,175,190,190,165,195)[kind]
