@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private var bossHpLeft = -1.0
     private var bossHpMax = -1.0
     private var bossHpStage = -1
+    private var bossHpLegacyFraction = -1.0
     private var mana = 100.0
     private var manaCapacityLevel = 0
     private var manaRegenLevel = 0
@@ -181,7 +182,12 @@ class MainActivity : Activity() {
         if (bossHpStage != bossWins || !bossHpMax.isFinite() || bossHpMax <= 0.0) {
             val previousHp = bossHpLeft
             bossHpMax = generated.hp
-            bossHpLeft = if (previousHp > 0.0 && previousHp.isFinite()) min(previousHp, bossHpMax) else bossHpMax
+            bossHpLeft = when {
+                bossHpLegacyFraction in 0.0..1.0 -> bossHpMax * bossHpLegacyFraction
+                previousHp > 0.0 && previousHp.isFinite() -> min(previousHp, bossHpMax)
+                else -> bossHpMax
+            }
+            bossHpLegacyFraction = -1.0
             bossHpStage = bossWins
             saveBossProgress()
         }
@@ -1412,6 +1418,7 @@ class MainActivity : Activity() {
         bossHpLeft = -1.0
         bossHpMax = -1.0
         bossHpStage = -1
+        bossHpLegacyFraction = -1.0
         manaCapacityLevel = 0
         manaRegenLevel = 0
         mana = 100.0
@@ -2268,6 +2275,7 @@ class MainActivity : Activity() {
             .putInt("bossHpStage", bossWins)
             .putString("bossHpLeftDouble", bossHpLeft.toString())
             .putString("bossHpMaxDouble", bossHpMax.toString())
+            .putString("bossHpLegacyFraction", bossHpLegacyFraction.toString())
             .apply()
     }
 
@@ -2289,6 +2297,7 @@ class MainActivity : Activity() {
             .putInt("bossHpStage", bossWins)
             .putString("bossHpLeftDouble", bossHpLeft.toString())
             .putString("bossHpMaxDouble", bossHpMax.toString())
+            .putString("bossHpLegacyFraction", bossHpLegacyFraction.toString())
             .putLong("manaMilli", (mana * 1000.0).toLong())
             .putInt("manaCapacityLevel", manaCapacityLevel).putInt("manaRegenLevel", manaRegenLevel)
             .putLong("lastManaTimestamp", lastManaTimestamp)
@@ -2334,12 +2343,24 @@ class MainActivity : Activity() {
         bossWins = prefs.getInt("bossWins", 0).coerceIn(0, 100_000)
         bossHpStage = prefs.getInt("bossHpStage", -1)
         if (bossHpStage == bossWins) {
-            bossHpLeft = prefs.getString("bossHpLeftDouble", null)?.toDoubleOrNull()
-                ?: prefs.getInt("bossHpLeft", -1).toDouble()
-            bossHpMax = prefs.getString("bossHpMaxDouble", null)?.toDoubleOrNull() ?: -1.0
+            val savedDoubleHp = prefs.getString("bossHpLeftDouble", null)?.toDoubleOrNull()
+            val savedLegacyFraction = prefs.getString("bossHpLegacyFraction", null)?.toDoubleOrNull()
+            if (savedDoubleHp != null) {
+                bossHpLeft = savedDoubleHp
+                bossHpMax = prefs.getString("bossHpMaxDouble", null)?.toDoubleOrNull() ?: -1.0
+                bossHpLegacyFraction = savedLegacyFraction?.takeIf { it in 0.0..1.0 } ?: -1.0
+            } else {
+                val legacyHp = prefs.getInt("bossHpLeft", -1).toDouble()
+                val legacyMaximum = (120.0 * 2.0.pow(bossWins.toDouble())).coerceAtMost(1_000_000_000.0)
+                bossHpLegacyFraction = if (legacyHp > 0.0 && legacyMaximum > 0.0)
+                    (legacyHp / legacyMaximum).coerceIn(0.0, 1.0) else -1.0
+                bossHpLeft = -1.0
+                bossHpMax = -1.0
+            }
         } else {
             bossHpLeft = -1.0
             bossHpMax = -1.0
+            bossHpLegacyFraction = -1.0
         }
         manaCapacityLevel = prefs.getInt("manaCapacityLevel", 0).coerceIn(0, 1_000_000)
         manaRegenLevel = prefs.getInt("manaRegenLevel", 0).coerceIn(0, 1_000_000)
