@@ -1129,14 +1129,15 @@ class MainActivity : Activity() {
         arsenalPreviewView = null
         clearPageViewReferences()
         val body = page(if (isEnglish) "WEAPON WORKSHOP" else "ОРУЖЕЙНАЯ МАСТЕРСКАЯ", "")
-        body.addView(TextView(this).apply {
+        val pointsLabel = TextView(this).apply {
             text = (if (isEnglish) "REBIRTH POINTS  " else "ОЧКИ РЕИНКАРНАЦИИ  ") +
                 reincarnationPoints + "     ·     ×" + "%.2f".format(reincarnationMultiplier)
             textSize = 12f
             setTextColor(Color.rgb(118, 207, 255))
             gravity = Gravity.CENTER
             setPadding(0, dp(3), 0, dp(7))
-        })
+        }
+        body.addView(pointsLabel)
         body.addView(TextView(this).apply {
             text = if (isEnglish) "CHOOSE A WEAPON TIER" else "ВЫБЕРИ УРОВЕНЬ ОРУЖИЯ"
             textSize = 12f
@@ -1172,7 +1173,7 @@ class MainActivity : Activity() {
         val preview = Sword3DView(this) { selectedSwordTier }
         arsenalPreviewView = preview
         localSwordAi?.let { preview.setAiModel(it) }
-        val currentRank = swordEnhancements[selectedSwordTier]
+        var currentRank = swordEnhancements[selectedSwordTier]
         preview.setDesignParameters(currentRank + if (previewUpgrade) 1 else 0, previewSeed)
         val visualStage = (selectedSwordTier + currentRank / 3).coerceIn(1, 1000)
         val previewFrame = LinearLayout(this).apply {
@@ -1186,13 +1187,14 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.rgb(49, 68, 96))
             }
         }
-        val stage = when (visualStage) {
+        fun stageName(rank: Int): String = when ((selectedSwordTier + rank / 3).coerceIn(1, 1000)) {
             in 1..3 -> if (isEnglish) "ROUGH / UNFINISHED IRON" else "ГРУБОЕ · НЕОБРАБОТАННОЕ ЖЕЛЕЗО"
             in 4..7 -> if (isEnglish) "BASIC FORGED STEEL" else "ПРОСТАЯ КОВКА · СТАЛЬ"
             in 8..14 -> if (isEnglish) "CRAFTED WEAPON" else "КАЧЕСТВЕННАЯ РАБОТА КУЗНЕЦА"
             in 15..20 -> if (isEnglish) "MASTERWORK" else "МАСТЕРСКАЯ РАБОТА"
             else -> if (isEnglish) "LEGENDARY / FANTASY" else "ЛЕГЕНДАРНОЕ · ФАНТАСТИЧЕСКОЕ ОРУЖИЕ"
         }
+        val stage = stageName(currentRank)
         val stageLabel = TextView(this).apply {
             text = stage
             textSize = 10f
@@ -1258,26 +1260,35 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
 
-        val cost = currentRank + 1
-        body.addView(makeButton(
-            (if (isEnglish) "FORGE UPGRADE · " else "УЛУЧШИТЬ В КУЗНИЦЕ · ") +
-                cost + (if (isEnglish) " RP" else " ОР"), true
-        ).apply {
-            isEnabled = reincarnationPoints >= cost
-            alpha = if (isEnabled) 1f else .45f
-            setOnClickListener {
-                if (reincarnationPoints < cost) {
-                    Unit
-                    return@setOnClickListener
-                }
-                reincarnationPoints -= cost
-                swordEnhancements[selectedSwordTier]++
-                previewUpgrade = false
-                saveGame()
-                Unit
-                showArsenal()
-            }
-        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
+        val forgeButton = makeButton("", true)
+        fun updateForgeButton() {
+            val cost = currentRank + 1
+            forgeButton.text = (if (isEnglish) "FORGE UPGRADE · " else "УЛУЧШИТЬ В КУЗНИЦЕ · ") +
+                cost + (if (isEnglish) " RP" else " ОР")
+            forgeButton.isEnabled = reincarnationPoints >= cost
+            forgeButton.alpha = if (forgeButton.isEnabled) 1f else .45f
+        }
+        updateForgeButton()
+        forgeButton.setOnClickListener {
+            val cost = currentRank + 1
+            if (reincarnationPoints < cost) return@setOnClickListener
+            reincarnationPoints -= cost
+            swordEnhancements[selectedSwordTier]++
+            currentRank = swordEnhancements[selectedSwordTier]
+            previewUpgrade = false
+            preview.setDesignParameters(currentRank, previewSeed)
+            stageLabel.text = stageName(currentRank)
+            statsText.text = (if (isEnglish) "TIER " else "УРОВЕНЬ ") + selectedSwordTier +
+                "  ·  " + (if (isEnglish) "MASTERY " else "МАСТЕРСТВО ") + currentRank +
+                "\n" + swordMasteryPreviewText(selectedSwordTier)
+            previewButton.text = if (isEnglish) "PREVIEW NEXT FORGE" else "ПОСМОТРЕТЬ ПОСЛЕ КОВКИ"
+            pointsLabel.text = (if (isEnglish) "REBIRTH POINTS  " else "ОЧКИ РЕИНКАРНАЦИИ  ") +
+                reincarnationPoints + "     ·     ×" + "%.2f".format(reincarnationMultiplier)
+            updateForgeButton()
+            saveGame()
+            refreshUi()
+        }
+        body.addView(forgeButton, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
 
         body.addView(TextView(this).apply {
             text = if (isEnglish)
