@@ -429,7 +429,7 @@ class MainActivity : Activity() {
             "СЛЕД. МЕЧ ЧЕРЕЗ" to "NEXT SWORD IN"
         )
 
-        val extra = mapOf(
+        var extra = mapOf(
             "ЛОКАЛЬНЫЙ ИИ · ПРОВЕРКА" to "LOCAL AI · CHECKING",
             "Открыть снаряжение" to "Open equipment",
             "ПОЛЕ КУЗНИ · 5 × 5" to "FORGE BOARD · 5 × 5",
