@@ -428,51 +428,154 @@ class MainActivity : Activity() {
             "МАГАЗИН ДО" to "SHOP UP TO",
             "СЛЕД. МЕЧ ЧЕРЕЗ" to "NEXT SWORD IN"
         )
-        exact[source]?.let { return it }
+
+        val extra = mapOf(
+            "ЛОКАЛЬНЫЙ ИИ · ПРОВЕРКА" to "LOCAL AI · CHECKING",
+            "Открыть снаряжение" to "Open equipment",
+            "ПОЛЕ КУЗНИ · 5 × 5" to "FORGE BOARD · 5 × 5",
+            "УДАЛИТЬ ВЫБРАННЫЙ МЕЧ" to "REMOVE SELECTED SWORD",
+            "Сначала осмотри меч и будущую форму. Покупка происходит только по отдельной кнопке." to "Inspect the sword and preview its next form. Purchase is made with the separate button.",
+            "ТЕКУЩИЕ ХАРАКТЕРИСТИКИ" to "CURRENT ATTRIBUTES",
+            "ТЕКУЩИЙ МЕЧ" to "CURRENT SWORD",
+            "ПОСЛЕ УЛУЧШЕНИЯ" to "AFTER UPGRADE",
+            "Так будет выглядеть меч после покупки. Очки пока не списываются." to "This is how the sword will look after purchase. No points are spent in this preview.",
+            "ОБЩИЙ БОНУС" to "TOTAL BONUS",
+            "СЛЕД. УРОВЕНЬ" to "NEXT TIER",
+            "Интервал появления:" to "Spawn interval:",
+            "Множитель урона мечей:" to "Sword damage multiplier:",
+            "Каждый уровень добавляет" to "Each level adds",
+            "к базовому урону мечей." to "to base sword damage.",
+            "Множитель пассивного дохода:" to "Passive income multiplier:",
+            "к базовому доходу." to "to base income.",
+            "Максимальное здоровье:" to "Maximum health:",
+            "Восстановление:" to "Regeneration:",
+            "Дополнительный урон героя за удар:" to "Bonus hero damage per hit:",
+            "Улучшение даёт ещё" to "Upgrade adds another",
+            "СНАЧАЛА ПОБЕДИ БОССА ИЛИ ДОСТИГНИ 6-ГО УРОВНЯ МЕЧА" to "DEFEAT A BOSS OR REACH SWORD TIER 6 FIRST",
+            "ГЕРОЙ ОТСТУПИЛ, НО УРОН БОССУ СОХРАНЁН" to "THE HERO RETREATED, BUT BOSS DAMAGE WAS PRESERVED",
+            "ВОЗРОЖДЕНИЕ ЗАВЕРШЕНО" to "REBIRTH COMPLETE",
+            "Перед покупкой можно увидеть точный эффект каждого уровня." to "Preview the exact effect of every level before buying.",
+            "Сражайся с боссом, выживай и забирай награду." to "Battle the boss, survive and claim your reward.",
+            "Начни новый цикл и получи постоянное усиление." to "Start a new cycle and gain a permanent power bonus.",
+            "ПОКАЗАТЬ ТЕКУЩИЙ МЕЧ" to "SHOW CURRENT SWORD",
+            "ПРЕДПРОСМОТР УЛУЧШЕНИЯ" to "PREVIEW UPGRADE",
+            "СГЕНЕРИРОВАТЬ ДРУГОЙ ВАРИАНТ" to "GENERATE ANOTHER DESIGN",
+            "ПОДТВЕРДИТЬ РЕИНКАРНАЦИЮ" to "CONFIRM REBIRTH",
+            "ОТМЕНА · ПРОДОЛЖИТЬ ИГРУ" to "CANCEL · KEEP PLAYING",
+            "РЕИНКАРНИРОВАТЬ · СБРОСИТЬ ПРОГРЕСС" to "REBIRTH · RESET PROGRESS",
+            "МАГИЧЕСКИЙ УДАР" to "ARCANE STRIKE",
+            "ВЫБРАТЬ УРОВЕНЬ МЕЧА" to "CHOOSE SWORD TIER",
+            "Чаще появляются новые мечи" to "New swords appear more often",
+            "Увеличивает урон всего оружия" to "Increases all sword damage",
+            "Больше золота каждую секунду" to "More gold earned every second",
+            "Недостаточно золота." to "Not enough gold.",
+            "Недоступно: поле заполнено или уровень закрыт." to "Unavailable: the board is full or this tier is locked.",
+            "МЕЧ ПЕРЕМЕЩЁН" to "SWORD MOVED",
+            "МЕЧИ ПОМЕНЯНЫ МЕСТАМИ" to "SWORDS SWAPPED",
+            "зол./с" to "gold/s",
+            "Выбери язык интерфейса." to "Choose the interface language.",
+            "Название INFINITE SWORDS 3D не переводится." to "The title INFINITE SWORDS 3D is never translated.",
+            "Небольшая награда" to "A small reward",
+            "Посмотри рекламу и получи +50 очков реинкарнации (OP)." to "Watch an ad and receive +50 rebirth points (OP).",
+            "ПОЛЕ КУЗНИ" to "FORGE BOARD",
+            "МАКС. УРОВЕНЬ" to "MAX TIER",
+            "МАГАЗИН ДО" to "SHOP UP TO",
+            "СЛЕД. МЕЧ ЧЕРЕЗ" to "NEXT SWORD IN",
+            "АРТЕФАКТОВ ПОКА НЕТ" to "NO ARTIFACTS YET",
+            "Артефактов пока нет" to "No artifacts yet",
+            "Кольцо" to "Ring",
+            "Щит" to "Shield",
+            "Амулет" to "Amulet",
+            "Шляпа" to "Hat",
+            "Шлем" to "Helmet",
+            "Доспех" to "Armor",
+            "Сапоги" to "Boots",
+            "НАДЕТО " to "EQUIPPED ",
+            "ШАНС ВЫПАДЕНИЯ С БОССА" to "BOSS DROP CHANCE",
+            "ОБЩИЙ ШАНС 50% · ВЕС РЕДКОСТИ: ОБЫЧНЫЙ 30 · РЕДКИЙ 15 · ЭПИЧЕСКИЙ 5 · ЛЕГЕНДАРНЫЙ 2 · МИФИЧЕСКИЙ 1" to "TOTAL DROP CHANCE 50% · RARITY WEIGHTS: COMMON 30 · RARE 15 · EPIC 5 · LEGENDARY 2 · MYTHIC 1",
+            "ОТКРЫТЬ СЛОТ РЕЛИКВИИ $slot · " to "UNLOCK RELIC SLOT $slot · ",
+            "РАЗБИТЬ\\n+" to "DISMANTLE\\n+",
+            "−4% входящего урона" to "−4% incoming damage",
+            "0,0025% за уровень · максимум 0,125% · лечение ограничено за удар" to "0.0025% per level · 0.125% maximum · healing capped per hit",
+            "+25 к макс. ОЗ · +3 ОЗ/с" to "+25 max HP · +3 HP/sec",
+            "+25 к максимальному ОЗ · +3 ОЗ/с" to "+25 max HP · +3 HP/sec",
+            "+25% множителя крита" to "+25% critical damage multiplier",
+            "+2% шанса крита" to "+2% critical chance",
+            "+1% к урону мечей" to "+1% sword damage",
+            "ХАРАКТЕРИСТИКИ ГЕРОЯ · ЗОЛОТО" to "HERO ATTRIBUTES · GOLD",
+            "БЕЗДОННЫЙ РАЗЛОМ" to "ABYSSAL RIFT",
+            "ЭГИДА ХРАНИТЕЛЯ" to "GUARDIAN AEGIS",
+            "ТАЙНЫЙ УДАР" to "ARCANE STRIKE",
+            "ВСПЛЕСК ЖИЗНИ" to "VITAL SURGE",
+            "БОЕВЫЕ НАВЫКИ · ОЧКИ РЕИНКАРНАЦИИ" to "COMBAT SKILLS · REBIRTH POINTS",
+            "ХАРАКТЕРИСТИКИ ГЕРОЯ · ЗОЛОТО" to "HERO ATTRIBUTES · GOLD",
+            "Открывай навыки в меню героя. Перезарядка считается ходами. Победа даёт золото и опыт героя." to "Unlock skills in Hero. Cooldowns are measured in turns. Victory grants gold and hero XP.",
+            "ОПЫТ ГЕРОЯ " to "HERO XP ",
+            "СНАРЯЖЕНИЕ" to "EQUIPMENT",
+            "РЕИНКАРНАЦИЯ" to "REBIRTH",
+            "РЕГЕНЕРАЦИЯ " to "REGENERATION ",
+            "КРИТ. УРОН" to "CRIT DAMAGE",
+            "ШАНС КРИТА" to "CRIT CHANCE",
+            "АРЕНА БОССОВ" to "BOSS ARENA",
+            "БЫСТРЫЙ УДАР" to "QUICK STRIKE",
+            "Каждая победа усиливает следующих боссов. У каждого боя новая форма, подземелье и случайное событие." to "Every victory strengthens the next boss. Each encounter has a new form, dungeon and random event.",
+            "КРИТИЧЕСКИЙ УДАР!  " to "CRITICAL HIT!  ",
+            "ТАЙНЫЙ УДАР  " to "ARCANE STRIKE  ",
+            "УДАР  " to "HIT  ",
+            "ЭГИДА ХРАНИТЕЛЯ АКТИВИРОВАНА" to "GUARDIAN AEGIS ACTIVATED",
+            "ВСПЛЕСК ЖИЗНИ АКТИВИРОВАН" to "VITAL SURGE ACTIVATED",
+            "ГЕРОЙ ОТСТУПИЛ · УРОН БОССУ " to "THE HERO RETREATS · BOSS DAMAGE ",
+            "ПОБЕДА! СЛЕДУЮЩИЙ БОСС СТАНЕТ СИЛЬНЕЕ" to "VICTORY! THE NEXT BOSS WILL BE STRONGER",
+            "Загружаю тестовую рекламу…" to "Loading a test ad…",
+            "Тестовая реклама пока недоступна. Попробуй позже." to "The test ad is currently unavailable. Try again later.",
+            "Не удалось показать рекламу. Бонус не потрачен." to "The ad could not be shown. No reward was spent.",
+            "Получено +50 очков реинкарнации!" to "Received +50 rebirth points!",
+            "Доход удвоен на 5 минут!" to "Income doubled for 5 minutes!",
+            "Награда за следующего босса увеличена на 50%!" to "The next boss reward is increased by 50%!",
+            "ЗАПАС МАНЫ · УР. $level" to "MANA CAPACITY · LV. $level",
+            "РЕГЕНЕРАЦИЯ МАНЫ · УР. $level" to "MANA REGEN · LV. $level",
+            "УРОВЕНЬ ГЕРОЯ" to "HERO LEVEL",
+            "СИЛА ГЕРОЯ" to "HERO POWER",
+            "ЖИВУЧЕСТЬ ГЕРОЯ" to "HERO VITALITY",
+            "МАГАЗИН МЕЧЕЙ" to "SWORD SHOP",
+            "ОРУЖЕЙНАЯ МАСТЕРСКАЯ" to "SWORD FORGE",
+            "СНАРЯЖЕНИЕ · " to "EQUIPMENT · ",
+            "РЕИНКАРНАЦИЯ · +" to "REBIRTH · +",
+            "МАНА " to "MANA ",
+            "УР. " to "TIER "
+        )
+
+        val translations = exact + extra
+        translations[source]?.let { return it }
         var result = source
-        for ((ru, en) in exact.entries.sortedByDescending { it.key.length }) {
+        for ((ru, en) in translations.entries.sortedByDescending { it.key.length }) {
             if (ru.length > 3 && result.contains(ru)) result = result.replace(ru, en)
         }
         return result
     }
 
     private fun translateTree(view: View) {
-        if (view is TextView && languageCode != "ru" && languageCode != "en") {
-            val english = view.text.toString()
-            val words = if (languageCode == "es") mapOf(
-                "FORGE" to "FORJA", "SHOP" to "TIENDA", "BLADES" to "ESPADAS", "HERO" to "HÉROE", "BOSSES" to "JEFES",
-                "LANGUAGE" to "IDIOMA", "SETTINGS" to "AJUSTES", "SYSTEM UPGRADES" to "MEJORAS DEL SISTEMA",
-                "SWORD SHOP" to "TIENDA DE ESPADAS", "WEAPON WORKSHOP" to "TALLER DE ARMAS", "BOSS ARENA" to "ARENA DE JEFES",
-                "EQUIPMENT" to "EQUIPAMIENTO", "UPGRADE" to "MEJORAR", "GOLD" to "ORO", "MANA" to "MANÁ",
-                "ARMOR" to "ARMADURA", "VAMPIRISM" to "VAMPIRISMO", "CRIT DAMAGE" to "DAÑO CRÍTICO",
-                "CRIT CHANCE" to "PROB. CRÍTICA", "EQUIP" to "EQUIPAR", "UNEQUIP" to "QUITAR",
-                "COMMON" to "COMÚN", "RARE" to "RARO", "EPIC" to "ÉPICO", "LEGENDARY" to "LEGENDARIO", "MYTHIC" to "MÍTICO"
-            ) else mapOf(
-                "FORGE" to "SCHMIEDE", "SHOP" to "SHOP", "BLADES" to "KLINGEN", "HERO" to "HELD", "BOSSES" to "BOSSE",
-                "LANGUAGE" to "SPRACHE", "SETTINGS" to "EINSTELLUNGEN", "SYSTEM UPGRADES" to "SYSTEM-UPGRADES",
-                "SWORD SHOP" to "SCHWERTLADEN", "WEAPON WORKSHOP" to "WAFFENWERKSTATT", "BOSS ARENA" to "BOSS-ARENA",
-                "EQUIPMENT" to "AUSRÜSTUNG", "UPGRADE" to "VERBESSERN", "GOLD" to "GOLD", "MANA" to "MANA",
-                "ARMOR" to "RÜSTUNG", "VAMPIRISM" to "VAMPIRISMUS", "CRIT DAMAGE" to "KRITISCHER SCHADEN",
-                "CRIT CHANCE" to "KRITISCHE CHANCE", "EQUIP" to "AUSRÜSTEN", "UNEQUIP" to "ABLEGEN",
-                "COMMON" to "GEWÖHNLICH", "RARE" to "SELTEN", "EPIC" to "EPISCH", "LEGENDARY" to "LEGENDÄR", "MYTHIC" to "MYTHISCH"
-            )
-            var translated = english
-            for ((from,to) in words) translated = translated.replace(from,to,ignoreCase=true)
-            view.text = translated
+        // Russian is the source language; English is fully localized by translateText().
+        // Unsupported partial translations are intentionally removed rather than mixed into the UI.
+        if (view is TextView && isEnglish) {
+            view.text = translateText(view.text.toString())
         }
-        if (view is android.view.ViewGroup) for (i in 0 until view.childCount) translateTree(view.getChildAt(i))
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) translateTree(view.getChildAt(i))
+        }
     }
 
     private fun setLanguage(code: String) {
         languageCode = code
-        isEnglish = code != "ru"
+        isEnglish = code == "en"
+        languageCode = if (isEnglish) "en" else "ru"
         getSharedPreferences("save", MODE_PRIVATE).edit().putString("language", code).putBoolean("isEnglish", isEnglish).apply()
         recreate()
     }
 
     private fun showSettings() {
         val body = page(if (isEnglish) "LANGUAGE" else "ЯЗЫК", if (isEnglish) "Choose the interface language." else "Выбери язык интерфейса.")
-        val options = arrayOf("ru" to "РУССКИЙ", "en" to "ENGLISH", "es" to "ESPAÑOL", "de" to "DEUTSCH")
+        val options = arrayOf("ru" to "РУССКИЙ", "en" to "ENGLISH")
         options.forEach { option ->
             body.addView(makeButton((if (languageCode == option.first) "✓ " else "") + option.second, languageCode == option.first).apply { setOnClickListener { setLanguage(option.first) } }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5) })
         }
@@ -666,7 +769,7 @@ class MainActivity : Activity() {
         }
         refreshHeroPageUi()
         refreshBossPageUi()
-        if ((languageCode == "es" || languageCode == "de") && ::forgeScreen.isInitialized) translateTree(forgeScreen)
+        if (isEnglish && ::forgeScreen.isInitialized) translateTree(forgeScreen)
     }
 
     private fun refreshHeroPageUi() {
@@ -1989,8 +2092,8 @@ class MainActivity : Activity() {
     private fun loadGame() {
         val prefs = getSharedPreferences("save", MODE_PRIVATE)
         languageCode = prefs.getString("language", if (prefs.getBoolean("isEnglish", false)) "en" else "ru") ?: "ru"
-        if (languageCode !in setOf("ru", "en", "es", "de")) languageCode = "ru"
-        isEnglish = languageCode != "ru"
+        if (languageCode !in setOf("ru", "en")) languageCode = if (prefs.getBoolean("isEnglish", false)) "en" else "ru"
+        isEnglish = languageCode == "en"
         val savedCoins = prefs.getString("coinsExact", null)?.toDoubleOrNull()
             ?: (prefs.getLong("coinsMilli", 40000L) / 1000.0)
         coins = if (savedCoins.isFinite()) savedCoins.coerceAtLeast(0.0) else 40.0
